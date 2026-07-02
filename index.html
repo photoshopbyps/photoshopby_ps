@@ -79,12 +79,13 @@
                     </a>
                 </div>
 
-                <div>
-                    <label for="hair_style_number" class="block text-xs text-slate-500 mb-1">
-                        เลือกหมายเลขทรงผม (เบอร์ 1 - 23)
+                <!-- ทรงผมหลัก -->
+                <div class="bg-white p-3 rounded-lg border border-slate-200">
+                    <label for="hair_style_number" class="block text-xs font-medium text-slate-600 mb-1">
+                        ทรงผมหลัก (รวมในค่าบริการแรกเริ่ม)
                     </label>
                     <select id="hair_style_number" name="hair_style_number" onchange="calculateTotal()" class="w-full p-2.5 border rounded-lg bg-white outline-none focus:border-blue-500 text-sm">
-                        <option value="">-- กรุณาเลือกเบอร์ทรงผม --</option>
+                        <option value="">-- กรุณาเลือกเบอร์ทรงผมหลัก --</option>
                         <script>
                             for (let i = 1; i <= 23; i++) {
                                 document.write(`<option value="${i}">ทรงผมเบอร์ ${i}</option>`);
@@ -92,6 +93,43 @@
                         </script>
                     </select>
                 </div>
+
+                <!-- ทรงผมเพิ่มเติม ทรงที่ 2 -->
+                <div class="bg-white p-3 rounded-lg border border-slate-200 space-y-2">
+                    <label class="flex items-center space-x-2 cursor-pointer">
+                        <input type="checkbox" id="add_hair_2" onchange="toggleHairField(2); calculateTotal()" class="w-4 h-4 text-blue-600 rounded">
+                        <span class="text-xs font-semibold text-slate-700">รับทรงผมเพิ่ม ทรงที่ 2 (+50 บาท)</span>
+                    </label>
+                    <div id="hair_field_2" class="hidden">
+                        <select id="hair_style_number_2" name="hair_style_number_2" onchange="calculateTotal()" class="w-full p-2.5 border rounded-lg bg-white outline-none focus:border-blue-500 text-sm">
+                            <option value="">-- กรุณาเลือกเบอร์ทรงผมที่ 2 --</option>
+                            <script>
+                                for (let i = 1; i <= 23; i++) {
+                                    document.write(`<option value="${i}">ทรงผมเบอร์ ${i}</option>`);
+                                }
+                            </script>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- ทรงผมเพิ่มเติม ทรงที่ 3 -->
+                <div class="bg-white p-3 rounded-lg border border-slate-200 space-y-2">
+                    <label class="flex items-center space-x-2 cursor-pointer">
+                        <input type="checkbox" id="add_hair_3" onchange="toggleHairField(3); calculateTotal()" class="w-4 h-4 text-blue-600 rounded">
+                        <span class="text-xs font-semibold text-slate-700">รับทรงผมเพิ่ม ทรงที่ 3 (+50 บาท)</span>
+                    </label>
+                    <div id="hair_field_3" class="hidden">
+                        <select id="hair_style_number_3" name="hair_style_number_3" onchange="calculateTotal()" class="w-full p-2.5 border rounded-lg bg-white outline-none focus:border-blue-500 text-sm">
+                            <option value="">-- กรุณาเลือกเบอร์ทรงผมที่ 3 --</option>
+                            <script>
+                                for (let i = 1; i <= 23; i++) {
+                                    document.write(`<option value="${i}">ทรงผมเบอร์ ${i}</option>`);
+                                }
+                            </script>
+                        </select>
+                    </div>
+                </div>
+
                 <p class="text-xs text-amber-600 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
                     หมายเหตุ: หากไม่มีเบอร์ทรงผมที่ต้องการ สามารถเว้นว่างไว้ แล้วส่งภาพทรงผมในแชทร้านแทนได้ครับ
                 </p>
@@ -246,14 +284,15 @@
             </div>
 
             <div class="bg-slate-900 text-white p-5 rounded-xl space-y-2.5 shadow-inner text-sm">
-                <div class="grid gap-1 text-slate-400 sm:grid-cols-3">
+                <div class="grid gap-1 text-slate-400 sm:grid-cols-4">
                     <span>ค่าตัดต่อชุด: <span id="formula_suit">0 บาท</span></span>
+                    <span>เพิ่มทรงผม: <span id="formula_hair">0 บาท</span></span>
                     <span>งานด่วน: <span id="formula_express">0 บาท</span></span>
                     <span>ภาพปรินต์: <span id="formula_print">0 บาท</span></span>
                 </div>
                 <div class="border-t border-slate-800 pt-2 flex justify-between items-center text-xs text-slate-400">
                     <span>สูตรคำนวณสุทธิ:</span>
-                    <span id="formula_string">0 + 0 + 0</span>
+                    <span id="formula_string">0 + 0 + 0 + 0</span>
                 </div>
                 <div class="flex justify-between items-center pt-1 border-t border-slate-800">
                     <span class="text-base font-bold">ราคาสุทธิทั้งหมด:</span>
@@ -309,6 +348,18 @@
 
         function markInteracted() {
             showValidation = true;
+        }
+
+        // ฟังก์ชันซ่อน/แสดง ฟิลด์เลือกเบอร์ทรงผมเพิ่มเติม
+        function toggleHairField(index) {
+            const checkBox = document.getElementById('add_hair_' + index);
+            const selectField = document.getElementById('hair_field_' + index);
+            if (checkBox.checked) {
+                selectField.classList.remove('hidden');
+            } else {
+                selectField.classList.add('hidden');
+                document.getElementById('hair_style_number_' + index).value = '';
+            }
         }
 
         // ฟังก์ชันเลือกประเภทชุด
@@ -439,18 +490,42 @@
 
         function calculateTotal() {
             let sPrice = 0;
+            let hPrice = 0; // ราคาทรงผมเพิ่มเติม
             let ePrice = 0;
             let pPrice = 0;
             
             let items = '';
             let details = '';
 
-            // 1. ทรงผม
+            // 1. ทรงผมหลักและทรงผมเพิ่มเติม
             const hairNumber = document.getElementById('hair_style_number').value;
+            let hairSummaryText = '';
+            
             if(hairNumber) {
-                details += '<p class="break-words">• ทรงผมที่เลือก: เบอร์ ' + hairNumber + '</p>';
+                hairSummaryText += 'เบอร์ ' + hairNumber;
             } else {
-                details += '<p class="break-words text-amber-600">• ทรงผม: ไม่มีเบอร์ (ส่งภาพแคปในแชทแทน)</p>';
+                hairSummaryText += 'ไม่มีเบอร์ (ส่งภาพในแชท)';
+            }
+
+            // คิดเงินทรงที่ 2
+            if(document.getElementById('add_hair_2').checked) {
+                hPrice += 50;
+                const hairNumber2 = document.getElementById('hair_style_number_2').value;
+                hairSummaryText += `, ทรงที่ 2: ${hairNumber2 ? 'เบอร์ ' + hairNumber2 : 'ไม่ได้ระบุเบอร์'}`;
+            }
+
+            // คิดเงินทรงที่ 3
+            if(document.getElementById('add_hair_3').checked) {
+                hPrice += 50;
+                const hairNumber3 = document.getElementById('hair_style_number_3').value;
+                hairSummaryText += `, ทรงที่ 3: ${hairNumber3 ? 'เบอร์ ' + hairNumber3 : 'ไม่ได้ระบุเบอร์'}`;
+            }
+
+            details += `<p class="break-words">• ทรงผมที่เลือก: ${hairSummaryText}</p>`;
+            document.getElementById('formula_hair').innerText = hPrice + " บ.";
+            
+            if(hPrice > 0) {
+                items += `<div class="flex justify-between"><span>- ค่าเพิ่มทรงผมสลับเปลี่ยน</span><span>${hPrice.toFixed(2)}</span></div>`;
             }
 
             // 2. สีฉากหลัง
@@ -522,10 +597,10 @@
             }
 
             // คำนวณราคารวมทั้งหมด
-            const totalPrice = sPrice + ePrice + pPrice;
+            const totalPrice = sPrice + hPrice + ePrice + pPrice;
             
             // แสดงผลลัพธ์ราคาสุทธิ
-            document.getElementById('formula_string').innerText = `${sPrice} + ${ePrice} + ${pPrice}`;
+            document.getElementById('formula_string').innerText = `${sPrice} + ${hPrice} + ${ePrice} + ${pPrice}`;
             document.getElementById('total_price').innerText = totalPrice + " บาท";
             
             // แสดงผลบนมินิใบเสร็จ
@@ -541,7 +616,7 @@
             const isReady = hasSuit && hasHairPlan && hasShipping;
 
             setCheck('check_suit', hasSuit, 'เลือกประเภทชุด');
-            setCheck('check_hair', hasHairPlan, hairNumber ? `เลือกทรงผมเบอร์ ${hairNumber}` : 'ส่งภาพทรงผมในแชทแทน');
+            setCheck('check_hair', hasHairPlan, hairNumber ? `เลือกทรงผมหลักเบอร์ ${hairNumber}` : 'ส่งภาพทรงผมในแชทแทน');
             setCheck('check_shipping', hasShipping, wantsPrint ? 'ที่อยู่จัดส่งครบถ้วน' : 'ไม่รับภาพปรินต์จัดส่ง');
 
             const readyBadge = document.getElementById('ready_badge');
