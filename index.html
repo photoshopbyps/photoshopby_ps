@@ -3,664 +3,1278 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ระบบสั่งทำรูปติดบัตรออนไลน์ Photoshopby.ps</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <title>สั่งทำรูปติดบัตรออนไลน์ - Photoshopby.ps</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2canvas สำหรับจับภาพใบสรุปรายการ -->
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Prompt', sans-serif; }
-        
-        /* สไตล์คลาสเมื่อเลือกปุ่มชุด ขนาดภาพ หรือจำนวนรูป แล้วให้กล่องนูนเด่นเด้งออกมา */
-        .selected-box {
-            background-color: #eff6ff !important;
-            border-color: #2563eb !important;
-            color: #1d4ed8 !important;
-            box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.1), 0 2px 4px -1px rgba(37, 99, 235, 0.06) !important;
-            transform: none;
-            font-weight: 600;
+        :root {
+            --bg-canvas: #0b0c10;
+            --surface-card: rgba(20, 22, 30, 0.88);
+            --accent-gold: #d4af37;
+            --accent-blue: #38bdf8;
+            --accent-indigo: #818cf8;
         }
 
-        .choice-card {
-            min-height: 44px;
+        body {
+            font-family: 'Prompt', 'Noto Sans Thai', sans-serif;
+            background-color: var(--bg-canvas);
+            color: #f3f4f6;
+            background-image:
+                radial-gradient(circle at 15% 10%, rgba(56, 189, 248, 0.08), transparent 35%),
+                radial-gradient(circle at 85% 90%, rgba(212, 175, 55, 0.08), transparent 35%);
+            min-height: 100vh;
+            overflow-x: hidden;
         }
 
-        .choice-card:focus-within {
-            outline: 3px solid rgba(37, 99, 235, 0.24);
-            outline-offset: 2px;
+        /* =========================================================
+           SPOTLIGHT BORDER EFFECT (1px Glowing Border + Soft Surface)
+           ========================================================= */
+        .bento-card {
+            position: relative;
+            background: var(--surface-card);
+            border-radius: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+            transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
+            isolation: isolate;
         }
 
-        .field-error {
-            border-color: #dc2626 !important;
-            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+        .bento-card.has-step-badge {
+            overflow: visible;
         }
 
-        .payment-disabled {
-            opacity: 0.45;
-            filter: grayscale(0.35);
+        .bento-card::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            overflow: hidden;
+            padding: 1.5px;
+            background: radial-gradient(
+                420px circle at var(--mouse-x, -500px) var(--mouse-y, -500px),
+                rgba(212, 175, 55, 0.85),
+                rgba(56, 189, 248, 0.5),
+                rgba(129, 140, 248, 0.25),
+                transparent 60%
+            );
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 250ms ease;
+            z-index: 2;
+        }
+
+        .bento-card::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            overflow: hidden;
+            background: radial-gradient(
+                520px circle at var(--mouse-x, -500px) var(--mouse-y, -500px),
+                rgba(255, 255, 255, 0.06),
+                transparent 50%
+            );
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 250ms ease;
+            z-index: 1;
+        }
+
+        .bento-card:hover::before,
+        .bento-card:hover::after {
+            opacity: 1;
+        }
+
+        .bento-card-content {
+            position: relative;
+            z-index: 3;
+        }
+
+        /* =========================================================
+           MICRO-INTERACTION BUTTONS & RIPPLE
+           ========================================================= */
+        .micro-btn {
+            position: relative;
+            overflow: hidden;
+            transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+        }
+
+        .micro-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.5);
+        }
+
+        .micro-btn:active {
+            transform: translateY(1px) scale(0.97);
+        }
+
+        .ripple-span {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.35);
+            transform: scale(0);
+            animation: ripple-anim 600ms linear;
             pointer-events: none;
         }
 
-        @media (prefers-reduced-motion: reduce) {
-            *, *::before, *::after {
-                scroll-behavior: auto !important;
-                transition-duration: 0.01ms !important;
-                animation-duration: 0.01ms !important;
+        @keyframes ripple-anim {
+            to {
+                transform: scale(4);
+                opacity: 0;
             }
+        }
+
+        /* Continuous Checkmark SVG Draw */
+        .checkmark-svg {
+            width: 20px;
+            height: 20px;
+            stroke: currentColor;
+            stroke-width: 2.5;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .checkmark-path {
+            stroke-dasharray: 30;
+            stroke-dashoffset: 30;
+            animation: draw-check 420ms ease forwards;
+        }
+
+        @keyframes draw-check {
+            to {
+                stroke-dashoffset: 0;
+            }
+        }
+
+        /* Selected State */
+        .choice-active {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(129, 140, 248, 0.18)) !important;
+            border-color: #38bdf8 !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45), 0 8px 18px -8px rgba(56, 189, 248, 0.4);
+        }
+
+        /* Step Number Badge */
+        .step-badge {
+            font-family: 'Prompt', 'Noto Sans Thai', sans-serif;
+            position: absolute;
+            top: -20px;
+            left: -16px;
+            z-index: 20;
+            background: linear-gradient(135deg, #d4af37, #f5e6a3);
+            color: #0b0c10;
+            box-shadow: 0 6px 18px rgba(212, 175, 55, 0.45);
+        }
+
+        /* Dark Section Title Bar (Separated above bento-card) */
+        .step-header-box {
+            background: #07090e;
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            box-shadow: 0 10px 25px -10px rgba(0, 0, 0, 0.65);
+        }
+
+        /* Social Pop-up Animation */
+        @keyframes modal-pop {
+            0% {
+                opacity: 0;
+                transform: scale(0.88) translateY(16px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .animate-modal-pop {
+            animation: modal-pop 340ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Hair Catalog Dark Bar */
+        .hair-bar-btn {
+            background: linear-gradient(90deg, #1f2937 0%, #0f172a 100%);
+            border: 1px solid rgba(212, 175, 55, 0.5);
+        }
+        .hair-bar-btn:hover {
+            background: linear-gradient(90deg, #2d3a4f 0%, #172033 100%);
+            border-color: #f5e6a3;
+        }
+
+        /* Transparent Checkerboard */
+        .bg-transparent-grid {
+            background-image: linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
+                              linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
+                              linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
+                              linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
+            background-size: 16px 16px;
+            background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+            background-color: #f8fafc;
+        }
+
+        /* Toast Notification */
+        @keyframes toast-in {
+            from { transform: translate(-50%, 24px); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .toast-show {
+            animation: toast-in 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Seamless Infinite Marquee */
+        @keyframes marquee-scroll {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+        .marquee-track {
+            display: flex;
+            width: max-content;
+            animation: marquee-scroll 22s linear infinite;
+        }
+        .marquee-wrapper:hover .marquee-track {
+            animation-play-state: paused;
         }
     </style>
 </head>
-<body class="bg-slate-50 min-h-screen text-slate-800 antialiased py-8 px-4">
+<body class="antialiased py-6 px-3 sm:px-6 pb-20">
 
-    <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden">
-        <div class="bg-gradient-to-r from-blue-600 to-indigo-700 p-6 text-white text-center">
-            <h1 class="text-2xl font-bold md:text-3xl">บริการสั่งทำรูปติดบัตรออนไลน์</h1>
-            <p class="text-blue-100 text-sm mt-1">Photoshopby.ps</p>
+    <!-- Pop-up สอบถามช่องทางที่เห็นร้าน -->
+    <div id="channel_modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="animate-modal-pop w-full max-w-md rounded-3xl border border-white/15 bg-[#12141c] p-6 shadow-2xl">
+            <div class="text-center mb-5">
+                <span class="inline-block rounded-full bg-amber-400/15 border border-amber-400/30 px-3 py-1 text-xs font-medium text-amber-300 mb-2">
+                    Photoshopby.ps
+                </span>
+                <h2 class="text-xl font-bold text-white">ก่อนสั่งงาน บอกเราหน่อยว่ารู้จักร้านจากทางไหนครับ?</h2>
+                <p class="text-xs text-slate-400 mt-1">เลือกเพื่อเข้าสู่หน้าสั่งทำรูปติดบัตรออนไลน์</p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <!-- TikTok -->
+                <button type="button" onclick="selectChannel('TikTok')" class="micro-btn flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left text-sm font-medium text-white hover:border-white/30">
+                    <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="none">
+                        <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" fill="#fff"/>
+                        <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-.6v.44a4.83 4.83 0 0 0 3.77 4.25c.2.05.4.08.6.1z" fill="#25F4EE"/>
+                    </svg>
+                    <span>TikTok</span>
+                </button>
+
+                <!-- Lemon8 -->
+                <button type="button" onclick="selectChannel('Lemon8')" class="micro-btn flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left text-sm font-medium text-white hover:border-yellow-400/50">
+                    <div class="w-6 h-6 shrink-0 rounded-lg bg-[#FFF200] flex items-center justify-center text-[11px] font-black text-black">L8</div>
+                    <span>Lemon8</span>
+                </button>
+
+                <!-- Facebook -->
+                <button type="button" onclick="selectChannel('Facebook')" class="micro-btn flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left text-sm font-medium text-white hover:border-blue-500/50">
+                    <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="#1877F2">
+                        <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047v-2.66c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.97h-1.514c-1.491 0-1.956.93-1.956 1.886v2.265h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/>
+                    </svg>
+                    <span>Facebook</span>
+                </button>
+
+                <!-- Instagram -->
+                <button type="button" onclick="selectChannel('Instagram')" class="micro-btn flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left text-sm font-medium text-white hover:border-pink-500/50">
+                    <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24">
+                        <defs>
+                            <radialGradient id="ig_grad" cx="30%" cy="107%" r="150%">
+                                <stop offset="0%" stop-color="#fdf497"/>
+                                <stop offset="45%" stop-color="#fd5949"/>
+                                <stop offset="60%" stop-color="#d6249f"/>
+                                <stop offset="90%" stop-color="#285AEB"/>
+                            </radialGradient>
+                        </defs>
+                        <rect width="24" height="24" rx="6" fill="url(#ig_grad)"/>
+                        <circle cx="12" cy="12" r="4.5" stroke="#fff" stroke-width="2" fill="none"/>
+                        <circle cx="17.5" cy="6.5" r="1.2" fill="#fff"/>
+                    </svg>
+                    <span>Instagram</span>
+                </button>
+
+                <!-- Shopee -->
+                <button type="button" onclick="selectChannel('Shopee')" class="micro-btn flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left text-sm font-medium text-white hover:border-orange-500/50">
+                    <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24">
+                        <rect width="24" height="24" rx="6" fill="#EE4D2D"/>
+                        <path d="M12 6.2c-1.5 0-2.7 1.1-2.8 2.6h5.6c-.1-1.5-1.3-2.6-2.8-2.6zm4 2.6h1.2c.5 0 .9.4.8.9l-.9 7.8c-.1.8-.8 1.3-1.6 1.3H8.5c-.8 0-1.5-.5-1.6-1.3L6 9.7c-.1-.5.3-.9.8-.9H8c.1-2.2 1.9-3.9 4-3.9s3.9 1.7 4 3.9z" fill="#fff"/>
+                        <text x="12" y="16" text-anchor="middle" fill="#EE4D2D" font-size="6.5" font-weight="bold" font-family="sans-serif">S</text>
+                    </svg>
+                    <span>Shopee</span>
+                </button>
+
+                <!-- เพื่อนบอกต่อ -->
+                <button type="button" onclick="selectChannel('เพื่อนบอกต่อ')" class="micro-btn flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left text-sm font-medium text-white hover:border-emerald-400/50">
+                    <div class="w-6 h-6 shrink-0 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-sm">🤝</div>
+                    <span>เพื่อนบอกต่อ</span>
+                </button>
+            </div>
         </div>
-
-        <form id="order_form" class="p-6 md:p-8 space-y-6" oninput="markInteracted(); calculateTotal()" novalidate>
-            
-            <div class="grid gap-2 sm:grid-cols-2">
-                <div class="rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm text-blue-900">
-                    <span class="font-semibold block">ตรวจรายการก่อนลงคิว</span>
-                    <span class="text-xs text-blue-800">ยอดรวมและใบสรุปอัปเดตอัตโนมัติก่อนชำระเงิน</span>
-                </div>
-                <div class="rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-900">
-                    <span class="font-semibold block">ส่งงานผ่านแชทร้าน</span>
-                    <span class="text-xs text-emerald-800">โอนแล้วส่งสลิปพร้อมรูปหน้าตรงให้ร้านได้เลย</span>
-                </div>
-            </div>
-            
-            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
-                <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <label class="block text-sm font-semibold text-slate-700">
-                        เลือกทรงผมที่ต้องการ
-                    </label>
-                    <a href="https://drive.google.com/file/d/1k6njRexMHlMAyj84wCdAJVpYgsy0u27B/view?usp=drivesdk" target="_blank" class="text-xs text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1 underline">
-                        📁 คลิกดูแบบทรงผมที่นี่
-                    </a>
-                </div>
-
-                <!-- ทรงผมหลัก -->
-                <div class="bg-white p-3 rounded-lg border border-slate-200">
-                    <label for="hair_style_number" class="block text-xs font-medium text-slate-600 mb-1">
-                        ทรงผมหลัก (รวมในค่าบริการแรกเริ่ม)
-                    </label>
-                    <select id="hair_style_number" name="hair_style_number" onchange="calculateTotal()" class="w-full p-2.5 border rounded-lg bg-white outline-none focus:border-blue-500 text-sm">
-                        <option value="">-- กรุณาเลือกเบอร์ทรงผมหลัก --</option>
-                        <script>
-                            for (let i = 1; i <= 23; i++) {
-                                document.write(`<option value="${i}">ทรงผมเบอร์ ${i}</option>`);
-                            }
-                        </script>
-                    </select>
-                </div>
-
-                <!-- ทรงผมเพิ่มเติม ทรงที่ 2 -->
-                <div class="bg-white p-3 rounded-lg border border-slate- space-y-2">
-                    <label class="flex items-center space-x-2 cursor-pointer">
-                        <input type="checkbox" id="add_hair_2" onchange="toggleHairField(2); calculateTotal()" class="w-4 h-4 text-blue-600 rounded">
-                        <span class="text-xs font-semibold text-slate-700">รับทรงผมเพิ่ม ทรงที่ 2 (+50 บาท)</span>
-                    </label>
-                    <div id="hair_field_2" class="hidden">
-                        <select id="hair_style_number_2" name="hair_style_number_2" onchange="calculateTotal()" class="w-full p-2.5 border rounded-lg bg-white outline-none focus:border-blue-500 text-sm">
-                            <option value="">-- กรุณาเลือกเบอร์ทรงผมที่ 2 --</option>
-                            <script>
-                                for (let i = 1; i <= 23; i++) {
-                                    document.write(`<option value="${i}">ทรงผมเบอร์ ${i}</option>`);
-                                }
-                            </script>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- ทรงผมเพิ่มเติม ทรงที่ 3 -->
-                <div class="bg-white p-3 rounded-lg border border-slate-200 space-y-2">
-                    <label class="flex items-center space-x-2 cursor-pointer">
-                        <input type="checkbox" id="add_hair_3" onchange="toggleHairField(3); calculateTotal()" class="w-4 h-4 text-blue-600 rounded">
-                        <span class="text-xs font-semibold text-slate-700">รับทรงผมเพิ่ม ทรงที่ 3 (+50 บาท)</span>
-                    </label>
-                    <div id="hair_field_3" class="hidden">
-                        <select id="hair_style_number_3" name="hair_style_number_3" onchange="calculateTotal()" class="w-full p-2.5 border rounded-lg bg-white outline-none focus:border-blue-500 text-sm">
-                            <option value="">-- กรุณาเลือกเบอร์ทรงผมที่ 3 --</option>
-                            <script>
-                                for (let i = 1; i <= 23; i++) {
-                                    document.write(`<option value="${i}">ทรงผมเบอร์ ${i}</option>`);
-                                }
-                            </script>
-                        </select>
-                    </div>
-                </div>
-
-                <p class="text-xs text-amber-600 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-                    หมายเหตุ: หากไม่มีเบอร์ทรงผมที่ต้องการ สามารถเว้นว่างไว้ แล้วส่งภาพทรงผมในแชทร้านแทนได้ครับ
-                </p>
-            </div>
-
-            <hr class="border-slate-100 my-2">
-
-            <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-2">1. เลือกประเภทชุด (รับเฉพาะไฟล์ 100 บาท)</label>
-                <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" id="suit_group">
-                    <label class="suit-card choice-card flex items-center justify-center p-3 border rounded-xl cursor-pointer hover:bg-slate-50 transition duration-200">
-                        <input type="radio" name="suit_type" value="ทำงาน" class="sr-only" onclick="selectSuit(this, 'นักเรียน')" required>
-                        <span class="text-sm">ชุดนักเรียน</span>
-                    </label>
-                <label class="block text-sm font-semibold text-slate-700 mb-2">1. เลือกประเภทชุด (รับเฉพาะไฟล์ 200 บาท)</label>
-                <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" id="suit_group">
-                    <label class="suit-card choice-card flex items-center justify-center p-3 border rounded-xl cursor-pointer hover:bg-slate-50 transition duration-200">
-                        <input type="radio" name="suit_type" value="ทำงาน" class="sr-only" onclick="selectSuit(this, 'ทำงาน')" required>
-                        <span class="text-sm">ชุดทำงาน</span>
-                    </label>
-                    <label class="suit-card choice-card flex items-center justify-center p-3 border rounded-xl cursor-pointer hover:bg-slate-50 transition duration-200">
-                        <input type="radio" name="suit_type" value="นักศึกษา" class="sr-only" onclick="selectSuit(this, 'นักศึกษา')">
-                        <span class="text-sm">ชุดนักศึกษา</span>
-                    </label>
-                    <label class="suit-card choice-card flex items-center justify-center p-3 border rounded-xl cursor-pointer hover:bg-slate-50 transition duration-200">
-                        <input type="radio" name="suit_type" value="ราชการ" class="sr-only" onclick="selectSuit(this, 'ราชการ')">
-                        <span class="text-sm">ชุดข้าราชการ</span>
-                    </label>
-                    <label class="suit-card choice-card flex items-center justify-center p-3 border rounded-xl cursor-pointer hover:bg-slate-50 transition duration-200">
-                        <input type="radio" name="suit_type" value="ครุย" class="sr-only" onclick="selectSuit(this, 'ครุย')">
-                        <span class="text-sm">ชุดครุย</span>
-                    </label>
-                </div>
-                <p id="suit_error" class="hidden mt-2 text-xs font-medium text-red-600">กรุณาเลือกประเภทชุดก่อนชำระเงินครับ</p>
-            </div>
-
-            <div>
-                <label class="block text-sm font-semibold text-slate-700 mb-2">2. เลือกสีฉากหลัง</label>
-                <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-5" id="bg_group">
-                    <label class="bg-card choice-card p-2.5 border bg-white rounded-xl flex items-center justify-center cursor-pointer text-sm transition duration-200 shadow-sm selected-box">
-                        <input type="radio" name="bg_color" value="สีฟ้า" checked onclick="selectBgColor(this)" class="sr-only">
-                        <span class="flex items-center gap-1.5">
-                            <span class="w-3 h-3 rounded-full bg-sky-400 border border-slate-300"></span>สีฟ้า
-                        </span>
-                    </label>
-                    <label class="bg-card choice-card p-2.5 border bg-white rounded-xl flex items-center justify-center cursor-pointer text-sm transition duration-200 shadow-sm">
-                        <input type="radio" name="bg_color" value="สีน้ำเงิน" onclick="selectBgColor(this)" class="sr-only">
-                        <span class="flex items-center gap-1.5">
-                            <span class="w-3 h-3 rounded-full bg-blue-800 border border-slate-300"></span>สีน้ำเงิน
-                        </span>
-                    </label>
-                    <label class="bg-card choice-card p-2.5 border bg-white rounded-xl flex items-center justify-center cursor-pointer text-sm transition duration-200 shadow-sm">
-                        <input type="radio" name="bg_color" value="สีขาว" onclick="selectBgColor(this)" class="sr-only">
-                        <span class="flex items-center gap-1.5">
-                            <span class="w-3 h-3 rounded-full bg-white border border-slate-300"></span>สีขาว
-                        </span>
-                    </label>
-                    <label class="bg-card choice-card p-2.5 border bg-white rounded-xl flex items-center justify-center cursor-pointer text-sm transition duration-200 shadow-sm">
-                        <input type="radio" name="bg_color" value="สีเทา" onclick="selectBgColor(this)" class="sr-only">
-                        <span class="flex items-center gap-1.5">
-                            <span class="w-3 h-3 rounded-full bg-slate-400 border border-slate-300"></span>สีเทา
-                        </span>
-                    </label>
-                    <label class="bg-card choice-card p-2.5 border bg-white rounded-xl flex items-center justify-center cursor-pointer text-sm transition duration-200 shadow-sm col-span-2 sm:col-span-1">
-                        <input type="radio" name="bg_color" value="ไม่มีพื้นหลัง" onclick="selectBgColor(this)" class="sr-only">
-                        <span class="flex items-center gap-1.5">
-                            <span class="w-3 h-3 rounded-full bg-slate-100 border border-dashed border-slate-400 flex items-center justify-center text-[8px] font-bold text-slate-400">X</span>ไม่มีพื้นหลัง
-                        </span>
-                    </label>
-                </div>
-            </div>
-
-            <div id="university_field" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <label class="block text-sm font-medium text-slate-700 mb-1">ระบุชื่อมหาวิทยาลัย</label>
-                <input type="text" id="university_name" class="w-full p-2.5 border rounded-lg bg-white outline-none focus:border-blue-500" placeholder="เช่น มหาวิทยาลัยมหิดล">
-            </div>
-
-            <div id="government_fields" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-                <h4 class="text-sm font-semibold text-slate-700 border-b pb-1">ข้อมูลสำหรับชุดราชการ</h4>
-                <input type="text" id="thai_silk_year" class="w-full p-2.5 border rounded-lg bg-white outline-none" placeholder="ปีแพรไหม (แถบเครื่องราชฯ)">
-                <input type="text" id="gov_level" class="w-full p-2.5 border rounded-lg bg-white outline-none" placeholder="ระดับปฏิบัติการ / ชำนาญการ">
-                <input type="text" id="gov_department" class="w-full p-2.5 border rounded-lg bg-white outline-none" placeholder="หน่วยงานราชการ / กระทรวง / กรม">
-            </div>
-
-            <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 flex items-center justify-between">
-                <label class="flex items-center space-x-3 cursor-pointer w-full">
-                    <input type="checkbox" id="express_job" onchange="calculateTotal()" class="w-5 h-5 text-amber-600 rounded">
-                    <div>
-                        <span class="font-semibold text-amber-900 text-sm block">ต้องการงานด่วน (+90 บาท)</span>
-                        <span class="text-xs text-amber-700">รับงานในวันถัดไปทันที</span>
-                    </div>
-                </label>
-            </div>
-
-            <div class="border-t pt-4">
-                <label class="block text-sm font-semibold text-slate-700 mb-2">3. ต้องการรับภาพปรินต์จัดส่งด้วยหรือไม่?</label>
-                <div class="flex gap-4 mb-3">
-                    <label class="flex items-center space-x-2 cursor-pointer text-sm">
-                        <input type="radio" name="want_print" value="no" checked onclick="togglePrint(false)" class="w-4 h-4">
-                        <span>รับเฉพาะไฟล์รูปตัดต่อ</span>
-                    </label>
-                    <label class="flex items-center space-x-2 cursor-pointer text-sm font-medium text-blue-600">
-                        <input type="radio" name="want_print" value="yes" onclick="togglePrint(true)" class="w-4 h-4">
-                        <span>รับภาพปรินต์จัดส่งถึงบ้าน</span>
-                    </label>
-                </div>
-
-                <div id="print_options" class="hidden bg-blue-50/50 p-4 rounded-xl border border-blue-100 space-y-4">
-                    
-                    <div>
-                        <span class="block text-xs font-semibold text-slate-500 mb-2 px-1">เลือกขนาดภาพ: (1 โหลสามารถคละได้สูงสุด 2 ขนาด)</span>
-                        <div class="grid grid-cols-3 gap-2.5" id="size_group">
-                            <label class="size-card choice-card p-2.5 border bg-white rounded-xl flex items-center justify-center cursor-pointer text-sm transition duration-200 shadow-sm selected-box">
-                                <input type="checkbox" name="print_size" value="1 นิ้ว" checked onclick="handleSizeSelection(this)" class="sr-only">
-                                <span>1 นิ้ว</span>
-                            </label>
-                            <label class="size-card choice-card p-2.5 border bg-white rounded-xl flex items-center justify-center cursor-pointer text-sm transition duration-200 shadow-sm">
-                                <input type="checkbox" name="print_size" value="1.5 นิ้ว" onclick="handleSizeSelection(this)" class="sr-only">
-                                <span>1.5 นิ้ว</span>
-                            </label>
-                            <label class="size-card choice-card p-2.5 border bg-white rounded-xl flex items-center justify-center cursor-pointer text-sm transition duration-200 shadow-sm">
-                                <input type="checkbox" name="print_size" value="2 นิ้ว" onclick="handleSizeSelection(this)" class="sr-only">
-                                <span>2 นิ้ว</span>
-                            </label>
-                        </div>
-                        <p id="size_helper" class="mt-2 text-xs text-slate-500">เลือกแล้ว 1/1 ขนาด สำหรับครึ่งโหล</p>
-                    </div>
-                    
-                    <div>
-                        <span class="block text-xs font-semibold text-slate-500 mb-2 px-1">เลือกจำนวนแพ็กเกจ:</span>
-                        <div class="grid grid-cols-2 gap-3" id="quantity_group">
-                            <label class="qty-card choice-card p-3 border bg-white rounded-xl flex justify-between items-center cursor-pointer text-sm transition duration-200 shadow-sm selected-box">
-                                <span class="flex items-center gap-2">
-                                    <input type="radio" name="print_quantity" id="qty_half" value="90" checked onclick="selectQuantity('half')" class="w-4 h-4 text-blue-600"> 
-                                    ครึ่งโหล (6 รูป)
-                                </span>
-                                <span class="font-bold text-blue-600">+90.-</span>
-                            </label>
-                            <label class="qty-card choice-card p-3 border bg-white rounded-xl flex justify-between items-center cursor-pointer text-sm transition duration-200 shadow-sm">
-                                <span class="flex items-center gap-2">
-                                    <input type="radio" name="print_quantity" id="qty_full" value="120" onclick="selectQuantity('full')" class="w-4 h-4 text-blue-600"> 
-                                    หนึ่งโหล (12 รูป)
-                                </span>
-                                <span class="font-bold text-blue-600">+120.-</span>
-                            </label>
-                        </div>
-                    </div>
-                    
-                    <textarea id="shipping_address" rows="2" class="w-full p-2.5 border rounded-lg bg-white text-sm outline-none placeholder-slate-400 focus:border-blue-500" placeholder="ระบุ ชื่อ-นามสกุล, เบอร์โทร และที่อยู่จัดส่ง"></textarea>
-                    <p id="shipping_error" class="hidden text-xs font-medium text-red-600">กรุณาระบุชื่อ เบอร์โทร และที่อยู่จัดส่งก่อนชำระเงินครับ</p>
-                </div>
-            </div>
-
-            <div class="border-t pt-4">
-                <label for="custom_brief" class="block text-sm font-semibold text-slate-700 mb-1">4. สำหรับบรีฟปรับแต่งเพิ่มเติม (ถ้ามี)</label>
-                <span class="block text-xs text-slate-500 mb-2">เช่น ขอรีทัชสิว, แต่งหน้าเพิ่ม, ผิวขาว, ใบหน้าธรรมชาติ ไม่ปรับเวอร์ หรือรีทัชจุดอื่นๆ แจ้งได้เลยครับ</span>
-                <textarea id="custom_brief" rows="3" class="w-full p-2.5 border rounded-lg bg-white text-sm outline-none placeholder-slate-400 focus:border-blue-500" placeholder="ระบุรายละเอียดบรีฟเพิ่มเติมที่ต้องการให้ทางร้านจัดการ..."></textarea>
-            </div>
-
-            <div class="bg-slate-900 text-white p-5 rounded-xl space-y-2.5 shadow-inner text-sm">
-                <div class="grid gap-1 text-slate-400 sm:grid-cols-4">
-                    <span>ค่าตัดต่อชุด: <span id="formula_suit">0 บาท</span></span>
-                    <span>เพิ่มทรงผม: <span id="formula_hair">0 บาท</span></span>
-                    <span>งานด่วน: <span id="formula_express">0 บาท</span></span>
-                    <span>ภาพปรินต์: <span id="formula_print">0 บาท</span></span>
-                </div>
-                <div class="border-t border-slate-800 pt-2 flex justify-between items-center text-xs text-slate-400">
-                    <span>สูตรคำนวณสุทธิ:</span>
-                    <span id="formula_string">0 + 0 + 0 + 0</span>
-                </div>
-                <div class="flex justify-between items-center pt-1 border-t border-slate-800">
-                    <span class="text-base font-bold">ราคาสุทธิทั้งหมด:</span>
-                    <span class="text-2xl font-black text-green-400" id="total_price">0 บาท</span>
-                </div>
-            </div>
-
-            <div id="readiness_panel" class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-sm">
-                <div class="flex items-center justify-between gap-3">
-                    <h2 class="font-semibold text-slate-800">ตรวจสอบก่อนชำระเงิน</h2>
-                    <span id="ready_badge" class="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">ยังไม่พร้อมชำระ</span>
-                </div>
-                <ul class="space-y-1.5 text-xs text-slate-600" id="readiness_list">
-                    <li id="check_suit">○ เลือกประเภทชุด</li>
-                    <li id="check_hair">○ เลือกเบอร์ทรงผมหรือส่งภาพในแชท</li>
-                    <li id="check_shipping">○ ที่อยู่จัดส่งครบถ้วนเมื่อรับภาพปรินต์</li>
-                </ul>
-            </div>
-
-            <div class="bg-amber-50/50 border border-dashed border-slate-300 rounded-xl p-4 text-xs text-slate-600 space-y-3 shadow-sm">
-                <div class="text-center font-bold text-amber-950 bg-amber-100 p-2.5 rounded-lg border border-amber-200 text-sm">
-                    แคปใบสรุปนี้ส่งให้ทางร้าน
-                </div>
-                <p id="receipt_date" class="pt-1 text-center"></p>
-                <div id="receipt_items" class="border-t border-b border-dashed border-slate-200 py-1.5 space-y-1"></div>
-                <div id="receipt_details" class="text-slate-500 space-y-0.5"></div>
-                <div class="flex justify-between font-bold text-slate-900 text-sm pt-1">
-                    <span>TOTAL:</span>
-                    <span id="receipt_total">0.00 THB</span>
-                </div>
-            </div>
-
-            <div id="payment_section" class="border-t pt-5 text-center space-y-3 payment-disabled" aria-live="polite">
-                <p id="payment_status" class="text-sm font-semibold text-slate-700">กรุณาตรวจรายการให้ครบก่อนชำระเงินครับ</p>
-                <div class="inline-block bg-white p-2 border border-slate-200 rounded-2xl shadow-md">
-                    <img src="myqr.jpg" alt="QR Code สำหรับโอนเงิน" class="w-56 max-w-full mx-auto rounded-xl">
-                </div>
-                <p class="text-xs text-slate-500 font-medium">ชื่อบัญชี: นาย สรวิชญ์ น้อยวิมล (MR. SORAWIT NOIWIMOL)</p>
-                <p class="text-xs text-slate-500">ตรวจยอดและรายการด้านบนก่อนโอน เมื่อโอนแล้วแจ้งสลิปและรูปหน้าตรงในแชทร้านครับ</p>
-            </div>
-
-            <button type="button" onclick="copyReceiptSummary()" class="w-full bg-slate-700 hover:bg-slate-800 focus:outline-none focus:ring-4 focus:ring-slate-300 text-white font-medium p-3.5 rounded-xl transition duration-200 text-center block text-sm active:scale-[0.99]">
-                เมื่อแคปภาพแล้วปิดหน้านี้ได้เลยครับ
-            </button>
-        </form>
     </div>
 
+    <!-- Pop-up ขอบคุณตรงกลางจอ (แสดงต่อจากที่กดเลือกช่องทาง) -->
+    <div id="thankyou_modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onclick="closeThankYouModal()">
+        <div class="animate-modal-pop w-full max-w-sm rounded-3xl border border-emerald-400/35 bg-[#0e1118] p-7 text-center shadow-2xl" onclick="event.stopPropagation()">
+            <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-400">
+                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path class="checkmark-path" d="M5 13l4 4L19 7"/>
+                </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-white">ขอบคุณครับ!</h3>
+            <p class="mt-2 text-sm text-slate-300">
+                ยินดีต้อนรับจากช่องทาง <span id="thankyou_channel_name" class="font-bold text-amber-300"></span>
+            </p>
+            <button type="button" onclick="closeThankYouModal()" class="micro-btn mt-5 w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2.5 text-sm font-semibold text-white">
+                เริ่มสั่งงานเลย
+            </button>
+        </div>
+    </div>
+
+    <!-- Pop-up แจ้งเตือนตรงกลางจอเมื่อคัดลอกใบสรุปเรียบร้อย -->
+    <div id="copy_popup_modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onclick="closeCopyPopup()">
+        <div class="animate-modal-pop w-full max-w-sm rounded-3xl border border-emerald-400/35 bg-[#0e1118] p-7 text-center shadow-2xl" onclick="event.stopPropagation()">
+            <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-400">
+                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path class="checkmark-path" d="M5 13l4 4L19 7"/>
+                </svg>
+            </div>
+            <h3 id="copy_popup_title" class="text-2xl font-bold text-white">คัดลอกใบสรุปแล้ว!</h3>
+            <p id="copy_popup_desc" class="mt-2 text-sm text-slate-300">
+                สามารถกดวางรูปภาพส่งเข้าแชทร้านได้เลยครับ
+            </p>
+            <button type="button" onclick="closeCopyPopup()" class="micro-btn mt-5 w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2.5 text-sm font-semibold text-white">
+                ตกลง
+            </button>
+        </div>
+    </div>
+
+    <main class="max-w-3xl mx-auto space-y-6" id="bento_container">
+        <!-- กล่องข้อความวิ่ง (Marquee) ด้านบนสุด -->
+        <div class="bento-card marquee-wrapper overflow-hidden py-3 px-4 border border-amber-400/25 bg-[#0f121a]/90">
+            <div class="bento-card-content flex items-center overflow-hidden">
+                <div class="marquee-track flex items-center gap-6 whitespace-nowrap text-xs sm:text-sm font-medium text-slate-200">
+                    <span class="flex items-center gap-2"><span class="text-amber-300">✦</span> บริการสั่งทำรูปติดบัตรออนไลน์ Photoshopby.ps</span>
+                    <span class="flex items-center gap-2"><span class="text-sky-400">✦</span> งานเนียนเป็นธรรมชาติ ตรวจงานก่อนส่ง</span>
+                    <span class="flex items-center gap-2"><span class="text-emerald-400">✦</span> ชุดนักเรียน 150.- / ชุดทำงาน-นักศึกษา-ราชการ-ครุย 200.-</span>
+                    <span class="flex items-center gap-2"><span class="text-amber-300">✦</span> 🔥 บริการงานด่วนพิเศษรับในวันถัดไป</span>
+                    <span class="flex items-center gap-2"><span class="text-indigo-400">✦</span> รองรับภาพปรินต์จัดส่งถึงบ้าน</span>
+                    <!-- Duplicate สำหรับวิ่งต่อเนื่องไม่มีสะดุด -->
+                    <span class="flex items-center gap-2"><span class="text-amber-300">✦</span> บริการสั่งทำรูปติดบัตรออนไลน์ Photoshopby.ps</span>
+                    <span class="flex items-center gap-2"><span class="text-sky-400">✦</span> งานเนียนเป็นธรรมชาติ ตรวจงานก่อนส่ง</span>
+                    <span class="flex items-center gap-2"><span class="text-emerald-400">✦</span> ชุดนักเรียน 150.- / ชุดทำงาน-นักศึกษา-ราชการ-ครุย 200.-</span>
+                    <span class="flex items-center gap-2"><span class="text-amber-300">✦</span> 🔥 บริการงานด่วนพิเศษรับในวันถัดไป</span>
+                    <span class="flex items-center gap-2"><span class="text-indigo-400">✦</span> รองรับภาพปรินต์จัดส่งถึงบ้าน</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- แถบแจ้งช่องทางที่เลือก -->
+        <div class="flex items-center justify-between px-2">
+            <div class="text-sm font-semibold text-white tracking-wide">
+                ระบบสั่งทำรูปติดบัตรออนไลน์ <span class="text-amber-300">Photoshopby.ps</span>
+            </div>
+            <button type="button" onclick="openChannelModal()" class="text-xs text-slate-400 hover:text-amber-300 transition underline underline-offset-4">
+                ช่องทาง: <span id="selected_channel_label" class="text-white font-medium">ยังไม่ระบุ</span>
+            </button>
+        </div>
+
+        <!-- ตัวอย่างภาพถ่าย (IMG_6292.jpg) ก่อนถึงช่วงสั่งงาน -->
+        <section class="bento-card p-5 sm:p-6">
+            <div class="bento-card-content">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="rounded-lg bg-sky-500/20 border border-sky-400/30 px-2.5 py-1 text-xs font-semibold text-sky-300">ตัวอย่างภาพถ่าย</span>
+                    <h2 class="text-lg sm:text-xl font-bold text-white">คำแนะนำก่อนส่งรูปถ่ายหน้าตรง</h2>
+                </div>
+                <div class="grid sm:grid-cols-[240px_1fr] gap-4 items-center">
+                    <div class="rounded-2xl overflow-hidden border border-white/15 bg-slate-900/60 shadow-lg">
+                        <img id="sample_photo_img"
+                             src="IMG_6292_2.jpg"
+                             onerror="if (!this.dataset.triedAlt) { this.dataset.triedAlt = '1'; this.src = 'IMG_6292.jpg'; } else { this.onerror = null; this.src = 'https://placehold.co/480x640/1e293b/f8fafc?text=IMG_6292_2.jpg'; }"
+                             alt="ตัวอย่างและคำแนะนำการถ่ายภาพหน้าตรง"
+                             class="w-full h-auto max-h-[420px] object-contain mx-auto">
+                    </div>
+                    <div class="p-4 sm:p-5 space-y-3 rounded-2xl bg-white/5 border border-white/10">
+                        <div class="border-b border-white/10 pb-2.5">
+                            <div class="text-base font-bold text-amber-300">แนะนำการถ่ายภาพ “ถ่ายแสงธรรมชาติ จากข้างหน้า”</div>
+                            <p class="text-xs text-slate-400 mt-0.5">พื้นหลังเรียบหรือไม่ก็ได้ • ไม่ถือถ่ายเอง แนะนำให้คนรู้จักถ่ายให้</p>
+                        </div>
+                        <div class="grid gap-2.5 text-sm">
+                            <div class="rounded-xl bg-white/5 border border-white/10 p-3 flex items-start gap-2.5">
+                                <span class="text-emerald-400 font-bold">✓</span>
+                                <span class="text-slate-200">ถ่ายแสงธรรมชาติจากข้างหน้า</span>
+                            </div>
+                            <div class="rounded-xl bg-white/5 border border-white/10 p-3 flex items-start gap-2.5">
+                                <span class="text-emerald-400 font-bold">✓</span>
+                                <span class="text-slate-200">เก็บผมด้านหน้าให้เห็นหน้าผาก ไม่บดบังคิ้วและโครงหน้าจริง</span>
+                            </div>
+                            <div class="rounded-xl bg-white/5 border border-white/10 p-3 flex items-start gap-2.5">
+                                <span class="text-emerald-400 font-bold">✓</span>
+                                <span class="text-slate-200">เปิดคอชัดเจน</span>
+                            </div>
+                            <div class="rounded-xl bg-white/5 border border-white/10 p-3 flex items-start gap-2.5">
+                                <span class="text-emerald-400 font-bold">✓</span>
+                                <span class="text-slate-200">ตั้งเวลาถ่าย วางกล้องห่างจากลำตัวในระดับสายตา</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ฟอร์มสั่งงาน -->
+        <form id="order_form" class="space-y-8 pt-2" oninput="calculateTotal()" novalidate>
+
+            <!-- 01. เลือกทรงผม -->
+            <div class="relative space-y-3">
+                <div class="step-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-2xl sm:text-3xl font-extrabold shrink-0">01</div>
+                <div class="step-header-box rounded-2xl px-5 py-3.5 pl-14 sm:pl-16">
+                    <h2 class="text-xl sm:text-2xl font-bold text-white tracking-tight">เลือกทรงผม</h2>
+                </div>
+                <section class="bento-card p-5 sm:p-6">
+                    <div class="bento-card-content">
+                        <!-- ตัวเลือกต้องการเปลี่ยนทรงผมหรือไม่ -->
+                        <div class="mb-4">
+                            <span class="block text-sm font-semibold text-white mb-2.5">ต้องการเปลี่ยนทรงผมหรือไม่?</span>
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <label class="hair-toggle-card micro-btn choice-active flex items-center gap-3 p-3.5 rounded-xl border border-white/10 bg-white/5 cursor-pointer text-sm font-medium">
+                                    <input type="radio" name="change_hair" value="no" checked onclick="toggleChangeHair(false)" class="w-4 h-4 accent-sky-400 shrink-0">
+                                    <div>
+                                        <div class="font-semibold text-white">ไม่เปลี่ยนทรงผม</div>
+                                        <div class="text-xs text-slate-400">ใช้ทรงผมเดิมในรูป</div>
+                                    </div>
+                                </label>
+                                <label class="hair-toggle-card micro-btn flex items-center gap-3 p-3.5 rounded-xl border border-white/10 bg-white/5 cursor-pointer text-sm font-medium">
+                                    <input type="radio" name="change_hair" value="yes" onclick="toggleChangeHair(true)" class="w-4 h-4 accent-sky-400 shrink-0">
+                                    <div>
+                                        <div class="font-semibold text-white">เปลี่ยนทรงผม</div>
+                                        <div class="text-xs text-slate-400">เลือกแบบจากแคตตาล็อก</div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- ส่วนแคตตาล็อกและตัวเลือกทรงผม (ซ่อนไว้เมื่อเลือกไม่เปลี่ยนทรงผม) -->
+                        <div id="hair_options_section" class="hidden pt-4 border-t border-white/10">
+                            <!-- ปุ่มแถบยาวสีเข้มด้านบนกรอบ -->
+                            <a href="https://drive.google.com/file/d/1k6njRexMHlMAyj84wCdAJVpYgsy0u27B/view?usp=drivesdk" target="_blank" rel="noopener noreferrer"
+                               class="hair-bar-btn micro-btn w-full flex items-center justify-between px-4 py-3.5 rounded-xl text-white font-semibold text-sm mb-3">
+                                <span class="flex items-center gap-2.5">
+                                    <span class="text-lg">📁</span>
+                                    <span>คลิกดูแคตตาล็อกแบบทรงผมทั้งหมด (เบอร์ 1–23)</span>
+                                </span>
+                                <span class="text-amber-300 text-xs font-medium">เปิดดูไฟล์ต้นฉบับ ↗</span>
+                            </a>
+
+                            <!-- กล่องพรีวิวไฟล์ PDF ภายในหน้าเว็บ -->
+                            <div class="mb-4 rounded-xl overflow-hidden border border-white/15 bg-slate-900">
+                                <iframe src="https://drive.google.com/file/d/1k6njRexMHlMAyj84wCdAJVpYgsy0u27B/preview"
+                                        class="w-full h-[380px] sm:h-[440px] rounded-xl border-0 bg-slate-900"
+                                        allow="autoplay"
+                                        title="พรีวิวแคตตาล็อกทรงผม PDF"></iframe>
+                            </div>
+
+                            <div class="space-y-3">
+                                <!-- ทรงผมหลัก -->
+                                <div class="rounded-xl bg-white/5 border border-white/10 p-3.5">
+                                    <label for="hair_style_number" class="block text-xs font-medium text-slate-300 mb-2">
+                                        ทรงผมหลัก (รวมในค่าบริการแรกเริ่ม)
+                                    </label>
+                                    <select id="hair_style_number" name="hair_style_number" onchange="calculateTotal()"
+                                            class="w-full p-3 rounded-xl bg-[#0f1219] border border-white/15 text-white text-sm outline-none focus:border-sky-400">
+                                        <option value="">-- กรุณาเลือกเบอร์ทรงผมหลัก (หรือส่งภาพในแชท) --</option>
+                                    </select>
+                                </div>
+
+                                <!-- ทรงผมที่ 2 -->
+                                <div class="rounded-xl bg-white/5 border border-white/10 p-3.5 space-y-2.5">
+                                    <label class="flex items-center gap-3 cursor-pointer">
+                                        <input type="checkbox" id="add_hair_2" onchange="toggleHairField(2); calculateTotal()" class="w-4 h-4 accent-sky-400 rounded">
+                                        <span class="text-sm font-medium text-white">รับทรงผมเพิ่ม ทรงที่ 2 <span class="text-amber-300 font-semibold">(+50 บาท)</span></span>
+                                    </label>
+                                    <div id="hair_field_2" class="hidden">
+                                        <select id="hair_style_number_2" name="hair_style_number_2" onchange="calculateTotal()"
+                                                class="w-full p-2.5 rounded-xl bg-[#0f1219] border border-white/15 text-white text-sm outline-none focus:border-sky-400">
+                                            <option value="">-- เลือกเบอร์ทรงผมที่ 2 --</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- ทรงผมที่ 3 -->
+                                <div class="rounded-xl bg-white/5 border border-white/10 p-3.5 space-y-2.5">
+                                    <label class="flex items-center gap-3 cursor-pointer">
+                                        <input type="checkbox" id="add_hair_3" onchange="toggleHairField(3); calculateTotal()" class="w-4 h-4 accent-sky-400 rounded">
+                                        <span class="text-sm font-medium text-white">รับทรงผมเพิ่ม ทรงที่ 3 <span class="text-amber-300 font-semibold">(+50 บาท)</span></span>
+                                    </label>
+                                    <div id="hair_field_3" class="hidden">
+                                        <select id="hair_style_number_3" name="hair_style_number_3" onchange="calculateTotal()"
+                                                class="w-full p-2.5 rounded-xl bg-[#0f1219] border border-white/15 text-white text-sm outline-none focus:border-sky-400">
+                                            <option value="">-- เลือกเบอร์ทรงผมที่ 3 --</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 02. เลือกประเภทชุด -->
+            <div class="relative space-y-3">
+                <div class="step-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-2xl sm:text-3xl font-extrabold shrink-0">02</div>
+                <div class="step-header-box rounded-2xl px-5 py-3.5 pl-14 sm:pl-16">
+                    <h2 class="text-xl sm:text-2xl font-bold text-white tracking-tight">เลือกประเภทชุด</h2>
+                </div>
+                <section class="bento-card p-5 sm:p-6">
+                    <div class="bento-card-content">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="suit_group">
+                            <label class="suit-card micro-btn flex flex-col items-center justify-center p-4 rounded-2xl border border-white/10 bg-white/5 cursor-pointer text-center">
+                                <input type="radio" name="suit_type" value="นักเรียน" data-price="150" class="sr-only" onclick="selectSuit(this, 'นักเรียน')">
+                                <span class="text-sm font-semibold text-white">ชุดนักเรียน</span>
+                                <span class="text-xs text-amber-300 mt-1 font-bold">150.-</span>
+                            </label>
+                            <label class="suit-card micro-btn flex flex-col items-center justify-center p-4 rounded-2xl border border-white/10 bg-white/5 cursor-pointer text-center">
+                                <input type="radio" name="suit_type" value="ทำงาน" data-price="200" class="sr-only" onclick="selectSuit(this, 'ทำงาน')">
+                                <span class="text-sm font-semibold text-white">ชุดทำงาน</span>
+                                <span class="text-xs text-sky-300 mt-1 font-bold">200.-</span>
+                            </label>
+                            <label class="suit-card micro-btn flex flex-col items-center justify-center p-4 rounded-2xl border border-white/10 bg-white/5 cursor-pointer text-center">
+                                <input type="radio" name="suit_type" value="นักศึกษา" data-price="200" class="sr-only" onclick="selectSuit(this, 'นักศึกษา')">
+                                <span class="text-sm font-semibold text-white">ชุดนักศึกษา</span>
+                                <span class="text-xs text-sky-300 mt-1 font-bold">200.-</span>
+                            </label>
+                            <label class="suit-card micro-btn flex flex-col items-center justify-center p-4 rounded-2xl border border-white/10 bg-white/5 cursor-pointer text-center">
+                                <input type="radio" name="suit_type" value="ข้าราชการ" data-price="200" class="sr-only" onclick="selectSuit(this, 'ข้าราชการ')">
+                                <span class="text-sm font-semibold text-white">ชุดข้าราชการ</span>
+                                <span class="text-xs text-sky-300 mt-1 font-bold">200.-</span>
+                            </label>
+                            <label class="suit-card micro-btn flex flex-col items-center justify-center p-4 rounded-2xl border border-white/10 bg-white/5 cursor-pointer text-center col-span-1">
+                                <input type="radio" name="suit_type" value="ครุย" data-price="200" class="sr-only" onclick="selectSuit(this, 'ครุย')">
+                                <span class="text-sm font-semibold text-white">ชุดครุย</span>
+                                <span class="text-xs text-sky-300 mt-1 font-bold">200.-</span>
+                            </label>
+                            <label class="suit-card micro-btn flex flex-col items-center justify-center p-4 rounded-2xl border border-white/10 bg-white/5 cursor-pointer text-center">
+                                <input type="radio" name="suit_type" value="อื่นๆ" data-price="200" class="sr-only" onclick="selectSuit(this, 'อื่นๆ')">
+                                <span class="text-sm font-semibold text-white">ชุดอื่นๆ</span>
+                                <span class="text-xs text-sky-300 mt-1 font-bold">200.-</span>
+                            </label>
+                        </div>
+
+                        <!-- ฟอร์มย่อยอัตโนมัติ -->
+                        <div id="university_field" class="hidden mt-4 p-4 rounded-xl bg-white/5 border border-white/10">
+                            <label for="university_name" class="block text-xs font-medium text-slate-300 mb-1.5">ระบุชื่อมหาวิทยาลัย</label>
+                            <input type="text" id="university_name" class="w-full p-2.5 rounded-lg bg-[#0f1219] border border-white/15 text-white text-sm outline-none focus:border-sky-400" placeholder="เช่น มหาวิทยาลัยมหิดล">
+                        </div>
+
+                        <div id="government_fields" class="hidden mt-4 p-4 rounded-xl bg-white/5 border border-white/10 space-y-2.5">
+                            <div class="text-xs font-semibold text-amber-300 border-b border-white/10 pb-1.5">ข้อมูลสำหรับชุดข้าราชการ</div>
+                            <input type="text" id="thai_silk_year" class="w-full p-2.5 rounded-lg bg-[#0f1219] border border-white/15 text-white text-sm outline-none focus:border-sky-400" placeholder="ปีแพรไหม (แถบเครื่องราชฯ)">
+                            <input type="text" id="gov_level" class="w-full p-2.5 rounded-lg bg-[#0f1219] border border-white/15 text-white text-sm outline-none focus:border-sky-400" placeholder="ระดับปฏิบัติการ / ชำนาญการ">
+                            <input type="text" id="gov_department" class="w-full p-2.5 rounded-lg bg-[#0f1219] border border-white/15 text-white text-sm outline-none focus:border-sky-400" placeholder="หน่วยงานราชการ / กระทรวง / กรม">
+                        </div>
+
+                        <div id="other_suit_field" class="hidden mt-4 p-4 rounded-xl bg-white/5 border border-white/10">
+                            <label for="other_suit_name" class="block text-xs font-medium text-slate-300 mb-1.5">ระบุประเภทชุดที่ต้องการ</label>
+                            <input type="text" id="other_suit_name" oninput="calculateTotal()" class="w-full p-2.5 rounded-lg bg-[#0f1219] border border-white/15 text-white text-sm outline-none focus:border-sky-400" placeholder="เช่น ชุดพยาบาล, ชุดสูทเฉพาะทาง, ชุดเครื่องแบบอื่น ๆ...">
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 03. เลือกสีฉากหลัง -->
+            <div class="relative space-y-3">
+                <div class="step-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-2xl sm:text-3xl font-extrabold shrink-0">03</div>
+                <div class="step-header-box rounded-2xl px-5 py-3.5 pl-14 sm:pl-16">
+                    <h2 class="text-xl sm:text-2xl font-bold text-white tracking-tight">เลือกสีฉากหลัง</h2>
+                </div>
+                <section class="bento-card p-5 sm:p-6">
+                    <div class="bento-card-content">
+                        <div class="grid sm:grid-cols-[200px_1fr] gap-5 items-center">
+                            <!-- พรีวิวภาพจริง -->
+                            <div class="mx-auto w-full max-w-[200px]">
+                                <div id="bg_preview_frame" class="relative rounded-2xl overflow-hidden border-2 border-white/20 shadow-lg aspect-[3/4] transition-colors duration-300 flex items-end justify-center" style="background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%);">
+                                    <img src="image_8c33e2.jpg" alt="ตัวอย่างรูปติดบัตร" class="w-full h-full object-cover mix-blend-multiply opacity-90 transition duration-300" id="bg_preview_img">
+                                    <span id="bg_preview_label" class="absolute bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/65 backdrop-blur px-3 py-1 text-[11px] font-medium text-white border border-white/15">
+                                        พื้นหลัง: สีฟ้า
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- ปุ่มเลือกสี -->
+                            <div class="grid grid-cols-2 sm:grid-cols-2 gap-2.5">
+                                <label class="bg-card micro-btn choice-active flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-white/5 cursor-pointer text-sm">
+                                    <input type="radio" name="bg_color" value="สีฟ้า" checked onclick="selectBgColor(this, 'linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%)', false)" class="sr-only">
+                                    <span class="w-4 h-4 rounded-full bg-sky-400 border border-white/40 shrink-0"></span>
+                                    <span>สีฟ้า</span>
+                                </label>
+                                <label class="bg-card micro-btn flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-white/5 cursor-pointer text-sm">
+                                    <input type="radio" name="bg_color" value="สีน้ำเงิน" onclick="selectBgColor(this, 'linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%)', false)" class="sr-only">
+                                    <span class="w-4 h-4 rounded-full bg-blue-800 border border-white/40 shrink-0"></span>
+                                    <span>สีน้ำเงิน</span>
+                                </label>
+                                <label class="bg-card micro-btn flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-white/5 cursor-pointer text-sm">
+                                    <input type="radio" name="bg_color" value="สีขาว" onclick="selectBgColor(this, '#ffffff', false)" class="sr-only">
+                                    <span class="w-4 h-4 rounded-full bg-white border border-slate-400 shrink-0"></span>
+                                    <span>สีขาว</span>
+                                </label>
+                                <label class="bg-card micro-btn flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-white/5 cursor-pointer text-sm">
+                                    <input type="radio" name="bg_color" value="สีเทา" onclick="selectBgColor(this, 'linear-gradient(180deg, #94a3b8 0%, #64748b 100%)', false)" class="sr-only">
+                                    <span class="w-4 h-4 rounded-full bg-slate-400 border border-white/40 shrink-0"></span>
+                                    <span>สีเทา</span>
+                                </label>
+                                <label class="bg-card micro-btn flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-white/5 cursor-pointer text-sm col-span-2">
+                                    <input type="radio" name="bg_color" value="ไม่มีพื้นหลัง" onclick="selectBgColor(this, '', true)" class="sr-only">
+                                    <span class="w-4 h-4 rounded-full bg-transparent-grid border border-white/40 shrink-0"></span>
+                                    <span>ไม่มีพื้นหลัง (ไฟล์ PNG โปร่งใส)</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 04. เลือกรับคิว (คิวปกติได้ 1-2 วัน) -->
+            <div class="relative space-y-3">
+                <div class="step-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-2xl sm:text-3xl font-extrabold shrink-0">04</div>
+                <div class="step-header-box rounded-2xl px-5 py-3.5 pl-14 sm:pl-16">
+                    <h2 class="text-xl sm:text-2xl font-bold text-white tracking-tight">เลือกรับคิว (คิวปกติได้ 1-2 วัน)</h2>
+                </div>
+                <section class="bento-card p-5 sm:p-6">
+                    <div class="bento-card-content">
+                        <label class="micro-btn flex items-center justify-between gap-4 p-4 rounded-2xl border border-amber-400/30 bg-amber-500/10 cursor-pointer">
+                            <div class="flex items-center gap-3">
+                                <input type="checkbox" id="express_job" onchange="calculateTotal()" class="w-5 h-5 accent-amber-400 rounded">
+                                <div>
+                                    <div class="text-base font-bold text-amber-300">🔥 งานด่วนพิเศษ</div>
+                                    <div class="text-xs text-slate-300 mt-0.5">รับงานเร่งด่วนในวันถัดไปทันที</div>
+                                </div>
+                            </div>
+                            <span class="text-lg font-extrabold text-amber-300">+90.-</span>
+                        </label>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 05. ภาพปรินต์จัดส่ง -->
+            <div class="relative space-y-3">
+                <div class="step-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-2xl sm:text-3xl font-extrabold shrink-0">05</div>
+                <div class="step-header-box rounded-2xl px-5 py-3.5 pl-14 sm:pl-16">
+                    <h2 class="text-xl sm:text-2xl font-bold text-white tracking-tight">ภาพปรินต์จัดส่งถึงบ้าน</h2>
+                </div>
+                <section class="bento-card p-5 sm:p-6">
+                    <div class="bento-card-content">
+                        <div class="grid sm:grid-cols-2 gap-3 mb-4">
+                            <label class="print-toggle-card micro-btn choice-active flex items-center justify-center gap-2 p-3.5 rounded-xl border border-white/10 bg-white/5 cursor-pointer text-sm font-medium">
+                                <input type="radio" name="want_print" value="no" checked onclick="togglePrint(false)" class="sr-only">
+                                <span>รับเฉพาะไฟล์รูปตัดต่อ</span>
+                            </label>
+                            <label class="print-toggle-card micro-btn flex items-center justify-center gap-2 p-3.5 rounded-xl border border-white/10 bg-white/5 cursor-pointer text-sm font-medium">
+                                <input type="radio" name="want_print" value="yes" onclick="togglePrint(true)" class="sr-only">
+                                <span>รับภาพปรินต์จัดส่งถึงบ้าน</span>
+                            </label>
+                        </div>
+
+                        <div id="print_options" class="hidden space-y-4 pt-3 border-t border-white/10">
+                            <!-- ขนาดขึ้นก่อน พร้อมตัวเลือกจำนวนแยกแต่ละขนาด -->
+                            <div>
+                                <span class="block text-xs font-semibold text-sky-300 mb-2">1. เลือกขนาดภาพและจำนวน (ติ๊กเลือกได้หลายขนาด):</span>
+                                <div class="space-y-3" id="print_sizes_container">
+                                    <!-- 1 นิ้ว -->
+                                    <div class="rounded-xl border border-white/15 bg-white/5 p-3 space-y-2.5 transition">
+                                        <label class="micro-btn flex items-center justify-between gap-2 cursor-pointer text-sm">
+                                            <span class="flex items-center gap-2.5">
+                                                <input type="checkbox" name="print_size" value="1 นิ้ว" data-size-key="1in" checked onchange="toggleSizeQty('1in')" class="w-4 h-4 accent-sky-400 rounded">
+                                                <span class="font-semibold text-white">ขนาด 1 นิ้ว</span>
+                                            </span>
+                                            <span id="size_price_badge_1in" class="text-xs font-bold text-amber-300">+90.-</span>
+                                        </label>
+                                        <div id="size_qty_box_1in" class="grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
+                                            <label class="size-qty-1in micro-btn choice-active flex items-center justify-between p-2.5 rounded-lg border border-white/10 bg-white/5 cursor-pointer text-xs">
+                                                <span class="flex items-center gap-1.5">
+                                                    <input type="radio" name="qty_1in" value="90" data-label="ครึ่งโหล (6 รูป)" checked onchange="selectSizeQty('1in', this)" class="w-3.5 h-3.5 accent-sky-400">
+                                                    <span>ครึ่งโหล (6 รูป)</span>
+                                                </span>
+                                                <span class="font-bold text-amber-300">+90.-</span>
+                                            </label>
+                                            <label class="size-qty-1in micro-btn flex items-center justify-between p-2.5 rounded-lg border border-white/10 bg-white/5 cursor-pointer text-xs">
+                                                <span class="flex items-center gap-1.5">
+                                                    <input type="radio" name="qty_1in" value="120" data-label="หนึ่งโหล (12 รูป)" onchange="selectSizeQty('1in', this)" class="w-3.5 h-3.5 accent-sky-400">
+                                                    <span>หนึ่งโหล (12 รูป)</span>
+                                                </span>
+                                                <span class="font-bold text-amber-300">+120.-</span>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <!-- 1.5 นิ้ว -->
+                                    <div class="rounded-xl border border-white/15 bg-white/5 p-3 space-y-2.5 transition">
+                                        <label class="micro-btn flex items-center justify-between gap-2 cursor-pointer text-sm">
+                                            <span class="flex items-center gap-2.5">
+                                                <input type="checkbox" name="print_size" value="1.5 นิ้ว" data-size-key="15in" onchange="toggleSizeQty('15in')" class="w-4 h-4 accent-sky-400 rounded">
+                                                <span class="font-semibold text-white">ขนาด 1.5 นิ้ว</span>
+                                            </span>
+                                            <span id="size_price_badge_15in" class="text-xs font-bold text-slate-500">ยังไม่เลือก</span>
+                                        </label>
+                                        <div id="size_qty_box_15in" class="hidden grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
+                                            <label class="size-qty-15in micro-btn choice-active flex items-center justify-between p-2.5 rounded-lg border border-white/10 bg-white/5 cursor-pointer text-xs">
+                                                <span class="flex items-center gap-1.5">
+                                                    <input type="radio" name="qty_15in" value="90" data-label="ครึ่งโหล (6 รูป)" checked onchange="selectSizeQty('15in', this)" class="w-3.5 h-3.5 accent-sky-400">
+                                                    <span>ครึ่งโหล (6 รูป)</span>
+                                                </span>
+                                                <span class="font-bold text-amber-300">+90.-</span>
+                                            </label>
+                                            <label class="size-qty-15in micro-btn flex items-center justify-between p-2.5 rounded-lg border border-white/10 bg-white/5 cursor-pointer text-xs">
+                                                <span class="flex items-center gap-1.5">
+                                                    <input type="radio" name="qty_15in" value="120" data-label="หนึ่งโหล (12 รูป)" onchange="selectSizeQty('15in', this)" class="w-3.5 h-3.5 accent-sky-400">
+                                                    <span>หนึ่งโหล (12 รูป)</span>
+                                                </span>
+                                                <span class="font-bold text-amber-300">+120.-</span>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <!-- 2 นิ้ว -->
+                                    <div class="rounded-xl border border-white/15 bg-white/5 p-3 space-y-2.5 transition">
+                                        <label class="micro-btn flex items-center justify-between gap-2 cursor-pointer text-sm">
+                                            <span class="flex items-center gap-2.5">
+                                                <input type="checkbox" name="print_size" value="2 นิ้ว" data-size-key="2in" onchange="toggleSizeQty('2in')" class="w-4 h-4 accent-sky-400 rounded">
+                                                <span class="font-semibold text-white">ขนาด 2 นิ้ว</span>
+                                            </span>
+                                            <span id="size_price_badge_2in" class="text-xs font-bold text-slate-500">ยังไม่เลือก</span>
+                                        </label>
+                                        <div id="size_qty_box_2in" class="hidden grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
+                                            <label class="size-qty-2in micro-btn choice-active flex items-center justify-between p-2.5 rounded-lg border border-white/10 bg-white/5 cursor-pointer text-xs">
+                                                <span class="flex items-center gap-1.5">
+                                                    <input type="radio" name="qty_2in" value="90" data-label="ครึ่งโหล (6 รูป)" checked onchange="selectSizeQty('2in', this)" class="w-3.5 h-3.5 accent-sky-400">
+                                                    <span>ครึ่งโหล (6 รูป)</span>
+                                                </span>
+                                                <span class="font-bold text-amber-300">+90.-</span>
+                                            </label>
+                                            <label class="size-qty-2in micro-btn flex items-center justify-between p-2.5 rounded-lg border border-white/10 bg-white/5 cursor-pointer text-xs">
+                                                <span class="flex items-center gap-1.5">
+                                                    <input type="radio" name="qty_2in" value="120" data-label="หนึ่งโหล (12 รูป)" onchange="selectSizeQty('2in', this)" class="w-3.5 h-3.5 accent-sky-400">
+                                                    <span>หนึ่งโหล (12 รูป)</span>
+                                                </span>
+                                                <span class="font-bold text-amber-300">+120.-</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="shipping_address" class="block text-xs font-medium text-slate-300 mb-1.5">ชื่อ-นามสกุล, เบอร์โทร และที่อยู่จัดส่ง</label>
+                                <textarea id="shipping_address" rows="2" class="w-full p-3 rounded-xl bg-[#0f1219] border border-white/15 text-white text-sm outline-none focus:border-sky-400" placeholder="ระบุ ชื่อ-นามสกุล, เบอร์โทร และที่อยู่จัดส่ง"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 06. บรีฟปรับแต่งเพิ่มเติม -->
+            <div class="relative space-y-3">
+                <div class="step-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-2xl sm:text-3xl font-extrabold shrink-0">06</div>
+                <div class="step-header-box rounded-2xl px-5 py-3.5 pl-14 sm:pl-16">
+                    <h2 class="text-xl sm:text-2xl font-bold text-white tracking-tight">บรีฟปรับแต่งเพิ่มเติม (ไม่บังคับ)</h2>
+                </div>
+                <section class="bento-card p-5 sm:p-6">
+                    <div class="bento-card-content">
+                        <textarea id="custom_brief" rows="3" class="w-full p-3.5 rounded-xl bg-[#0f1219] border border-white/15 text-white text-sm outline-none focus:border-sky-400" placeholder="เช่น ขอรีทัชสิว, แต่งหน้าเพิ่ม, ผิวสว่างขึ้น, ใบหน้าธรรมชาติ..."></textarea>
+                    </div>
+                </section>
+            </div>
+
+            <!-- 07. สรุปรายการ & ชำระเงิน -->
+            <div class="relative space-y-3">
+                <div class="step-badge w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-2xl sm:text-3xl font-extrabold shrink-0">07</div>
+                <div class="step-header-box rounded-2xl px-5 py-3.5 pl-14 sm:pl-16">
+                    <h2 class="text-xl sm:text-2xl font-bold text-white tracking-tight">สรุปรายการ & ชำระเงิน</h2>
+                </div>
+                <section class="bento-card p-5 sm:p-6">
+                    <div class="bento-card-content space-y-5">
+                        <!-- ใบสรุปยอดเรียลไทม์ -->
+                        <div id="receipt_card" class="rounded-2xl bg-[#0d0f16] border border-dashed border-amber-400/35 p-4 space-y-2.5 text-sm">
+                            <div class="flex items-center justify-between text-xs text-slate-400">
+                                <span id="receipt_date">วันที่สั่งซื้อ: -</span>
+                                <span class="text-amber-300 font-semibold">Photoshopby.ps</span>
+                            </div>
+                            <div id="receipt_items" class="border-t border-b border-white/10 py-2.5 space-y-1.5 text-slate-200"></div>
+                            <div id="receipt_details" class="text-xs text-slate-400 space-y-1"></div>
+                            <div class="flex items-center justify-between pt-2 border-t border-white/10">
+                                <span class="font-bold text-white text-base">ยอดสุทธิทั้งหมด</span>
+                                <span id="receipt_total" class="text-2xl font-black text-emerald-400">0.00 THB</span>
+                            </div>
+                        </div>
+
+                        <!-- ปุ่มคัดลอกใบสรุป -->
+                        <button type="button" id="copy_btn" onclick="copyReceiptSummary(this, event)"
+                                class="micro-btn w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 text-white font-semibold text-sm flex items-center justify-center gap-2">
+                            <span id="copy_btn_icon">📋</span>
+                            <span id="copy_btn_text">คัดลอกใบสรุปส่งแชทร้าน</span>
+                        </button>
+
+                        <!-- QR Code จ่ายเงิน (myqr.jpg) -->
+                        <div class="rounded-2xl bg-white/5 border border-white/10 p-5 text-center space-y-4">
+                            <div class="inline-block rounded-2xl bg-white p-2 shadow-xl">
+                                <img src="myqr.jpg"
+                                     id="qr_image"
+                                     onerror="this.onerror=null;this.src='https://placehold.co/260x260/ffffff/0b0c10?text=QR+Code+myqr.jpg';"
+                                     alt="QR Code สำหรับชำระเงิน"
+                                     class="w-56 max-w-full rounded-xl mx-auto">
+                            </div>
+                            <div class="text-xs text-slate-300">
+                                ชื่อบัญชี: <span class="font-semibold text-white">MR. SORAWIT NOIWIMOL</span>
+                            </div>
+                            <button type="button" id="save_qr_btn" onclick="saveQrImage(this, event)"
+                                    class="micro-btn inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">
+                                <span id="save_qr_icon">⬇️</span>
+                                <span id="save_qr_text">บันทึกรูปคิวอาร์โค้ด</span>
+                            </button>
+                        </div>
+
+                        <!-- ปุ่มเปิดแอปธนาคาร -->
+                        <div class="space-y-3">
+                            <div class="text-xs font-semibold text-slate-300 text-center">กดเปิดแอปธนาคารเพื่อสแกนจ่าย</div>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                <!-- กสิกรไทย -->
+                                <button type="button" onclick="openBankApp('กสิกรไทย (K PLUS)', 'kplus://')" class="micro-btn flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-[#138F2D]/15 hover:bg-[#138F2D]/25 text-white text-xs font-semibold">
+                                    <span class="w-7 h-7 rounded-lg bg-[#138F2D] flex items-center justify-center font-black text-white text-sm shrink-0">K</span>
+                                    <span>กสิกร (K PLUS)</span>
+                                </button>
+                                <!-- ไทยพาณิชย์ -->
+                                <button type="button" onclick="openBankApp('ไทยพาณิชย์ (SCB EASY)', 'scbeasy://')" class="micro-btn flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-[#4E2A84]/25 hover:bg-[#4E2A84]/40 text-white text-xs font-semibold">
+                                    <span class="w-7 h-7 rounded-lg bg-[#4E2A84] flex items-center justify-center font-black text-amber-300 text-[10px] shrink-0">SCB</span>
+                                    <span>ไทยพาณิชย์</span>
+                                </button>
+                                <!-- ttb -->
+                                <button type="button" onclick="openBankApp('ttb touch', 'ttbtouch://')" class="micro-btn flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-[#0050F0]/20 hover:bg-[#0050F0]/35 text-white text-xs font-semibold">
+                                    <span class="w-7 h-7 rounded-lg bg-[#0050F0] flex items-center justify-center font-black text-white text-xs shrink-0">ttb</span>
+                                    <span>ttb touch</span>
+                                </button>
+                                <!-- กรุงไทย -->
+                                <button type="button" onclick="openBankApp('กรุงไทย (Krungthai NEXT)', 'ktbnext://')" class="micro-btn flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-[#00A5E3]/20 hover:bg-[#00A5E3]/35 text-white text-xs font-semibold">
+                                    <span class="w-7 h-7 rounded-lg bg-[#00A5E3] flex items-center justify-center font-black text-white text-[10px] shrink-0">KTB</span>
+                                    <span>กรุงไทย NEXT</span>
+                                </button>
+                                <!-- ออมสิน -->
+                                <button type="button" onclick="openBankApp('ออมสิน (MyMo)', 'mymobygsb://')" class="micro-btn flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-[#EB198D]/20 hover:bg-[#EB198D]/35 text-white text-xs font-semibold">
+                                    <span class="w-7 h-7 rounded-lg bg-[#EB198D] flex items-center justify-center font-black text-white text-[10px] shrink-0">GSB</span>
+                                    <span>ออมสิน MyMo</span>
+                                </button>
+                                <!-- กรุงศรี -->
+                                <button type="button" onclick="openBankApp('กรุงศรี (KMA)', 'kma://')" class="micro-btn flex items-center gap-2.5 p-3 rounded-xl border border-white/10 bg-[#FEC43B]/20 hover:bg-[#FEC43B]/35 text-white text-xs font-semibold">
+                                    <span class="w-7 h-7 rounded-lg bg-[#FEC43B] flex items-center justify-center font-black text-[#4A3B00] text-[10px] shrink-0">KMA</span>
+                                    <span>กรุงศรี KMA</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </form>
+    </main>
+
+    <!-- Toast แจ้งเตือน -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden rounded-full bg-slate-900/95 border border-amber-400/40 px-5 py-2.5 text-sm font-medium text-white shadow-2xl"></div>
+
     <script>
+        // เติมเบอร์ทรงผม 1-23
+        function populateHairSelect(id) {
+            const sel = document.getElementById(id);
+            if (!sel) return;
+            for (let i = 1; i <= 23; i++) {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = `ทรงผมเบอร์ ${i}`;
+                sel.appendChild(opt);
+            }
+        }
+        populateHairSelect('hair_style_number');
+        populateHairSelect('hair_style_number_2');
+        populateHairSelect('hair_style_number_3');
+
+        // Spotlight border mouse tracking
+        document.querySelectorAll('.bento-card').forEach(card => {
+            card.addEventListener('mousemove', e => {
+                const rect = card.getBoundingClientRect();
+                card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+                card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+            });
+        });
+
+        // Ripple effect
+        function createRipple(btn, event) {
+            if (!event) return;
+            const rect = btn.getBoundingClientRect();
+            const ripple = document.createElement('span');
+            ripple.className = 'ripple-span';
+            const size = Math.max(rect.width, rect.height);
+            ripple.style.width = ripple.style.height = `${size}px`;
+            ripple.style.left = `${event.clientX - rect.left - size / 2}px`;
+            ripple.style.top = `${event.clientY - rect.top - size / 2}px`;
+            btn.appendChild(ripple);
+            setTimeout(() => ripple.remove(), 600);
+        }
+
+        // Toast Helper
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('toast-show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('toast-show');
+            }, 2600);
+        }
+
+        // Channel Modal & Thank You Popup
+        let selectedChannel = '';
+        let thankYouTimer;
+        function selectChannel(channel) {
+            selectedChannel = channel;
+            const label = document.getElementById('selected_channel_label');
+            if (label) label.textContent = channel;
+            const channelModal = document.getElementById('channel_modal');
+            if (channelModal) channelModal.classList.add('hidden');
+
+            const thankYouName = document.getElementById('thankyou_channel_name');
+            if (thankYouName) thankYouName.textContent = channel;
+            const thankYouModal = document.getElementById('thankyou_modal');
+            if (thankYouModal) {
+                thankYouModal.classList.remove('hidden');
+                clearTimeout(thankYouTimer);
+                thankYouTimer = setTimeout(() => {
+                    closeThankYouModal();
+                }, 1400);
+            }
+            calculateTotal();
+        }
+
+        // วันที่ปัจจุบัน
         const today = new Date();
-        document.getElementById('receipt_date').innerText = 'วันที่สั่งซื้อ: ' + today.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute:'2-digit' }) + ' น.';
-        let showValidation = false;
-        let orderReady = false;
-
-        function markInteracted() {
-            showValidation = true;
+        const receiptDateEl = document.getElementById('receipt_date');
+        if (receiptDateEl) {
+            receiptDateEl.textContent =
+                'วันที่สั่งซื้อ: ' + today.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' น.';
         }
 
-        // ฟังก์ชันซ่อน/แสดง ฟิลด์เลือกเบอร์ทรงผมเพิ่มเติม
-        function toggleHairField(index) {
-            const checkBox = document.getElementById('add_hair_' + index);
-            const selectField = document.getElementById('hair_field_' + index);
-            if (checkBox.checked) {
-                selectField.classList.remove('hidden');
-            } else {
-                selectField.classList.add('hidden');
-                document.getElementById('hair_style_number_' + index).value = '';
-            }
-        }
-
-        // ฟังก์ชันเลือกประเภทชุด
         function selectSuit(input, suitType) {
-            markInteracted();
-            document.querySelectorAll('.suit-card').forEach(card => {
-                card.classList.remove('selected-box');
-            });
-            input.parentElement.classList.add('selected-box');
-
+            document.querySelectorAll('.suit-card').forEach(c => c.classList.remove('choice-active'));
+            if (input && input.parentElement) {
+                input.parentElement.classList.add('choice-active');
+            }
             const uniField = document.getElementById('university_field');
+            if (uniField) uniField.classList.toggle('hidden', !(suitType === 'ครุย' || suitType === 'นักศึกษา'));
             const govFields = document.getElementById('government_fields');
-
-            if (suitType === 'ครุย' || suitType === 'นักศึกษา') {
-                uniField.classList.remove('hidden');
-            } else {
-                uniField.classList.add('hidden');
-                document.getElementById('university_name').value = '';
-            }
-
-            if (suitType === 'ราชการ') {
-                govFields.classList.remove('hidden');
-            } else {
-                govFields.classList.add('hidden');
-                document.getElementById('thai_silk_year').value = '';
-                document.getElementById('gov_level').value = '';
-                document.getElementById('gov_department').value = '';
-            }
+            if (govFields) govFields.classList.toggle('hidden', suitType !== 'ข้าราชการ');
+            const otherField = document.getElementById('other_suit_field');
+            if (otherField) otherField.classList.toggle('hidden', suitType !== 'อื่นๆ');
             calculateTotal();
         }
 
-        // ฟังก์ชันจัดการเลือกสีฉากหลัง
-        function selectBgColor() {
-            markInteracted();
-            document.querySelectorAll('input[name="bg_color"]').forEach(cb => {
-                cb.parentElement.classList.toggle('selected-box', cb.checked);
+        function toggleHairField(idx) {
+            const checked = document.getElementById('add_hair_' + idx).checked;
+            document.getElementById('hair_field_' + idx).classList.toggle('hidden', !checked);
+            if (!checked) document.getElementById('hair_style_number_' + idx).value = '';
+        }
+
+        function toggleChangeHair(show) {
+            document.querySelectorAll('.hair-toggle-card').forEach(c => {
+                c.classList.toggle('choice-active', c.querySelector('input').checked);
             });
-
-            calculateTotal();
-        }
-
-        // ฟังก์ชันจัดการเลือก Checkbox ขนาดภาพ (คุมเงื่อนไข ครึ่งโหล=1, 1โหล=2)
-        function handleSizeSelection(clickedCheckbox) {
-            markInteracted();
-            const isFullQty = document.getElementById('qty_full').checked;
-            const checkedSizes = document.querySelectorAll('input[name="print_size"]:checked');
-            
-            if (isFullQty) {
-                if (checkedSizes.length > 2) {
-                    clickedCheckbox.checked = false;
-                    alert('แพ็กเกจ 1 โหล สามารถเลือกขนาดผสมกันได้สูงสุด 2 ขนาดเท่านั้นครับ');
-                    return;
-                }
-            } else {
-                if (checkedSizes.length > 1) {
-                    document.querySelectorAll('input[name="print_size"]').forEach(cb => {
-                        if (cb !== clickedCheckbox) cb.checked = false;
-                    });
-                }
+            const section = document.getElementById('hair_options_section');
+            if (section) {
+                section.classList.toggle('hidden', !show);
             }
-            
-            document.querySelectorAll('input[name="print_size"]').forEach(cb => {
-                cb.parentElement.classList.toggle('selected-box', cb.checked);
-            });
-            
-            updateSizeHelper();
-            calculateTotal();
-        }
-
-        // ฟังก์ชันเลือกจำนวนรูป
-        function selectQuantity(type) {
-            markInteracted();
-            const cbHalf = document.getElementById('qty_half');
-            const cbFull = document.getElementById('qty_full');
-            
-            if (type === 'half') {
-                cbHalf.checked = true;
-            } else if (type === 'full') {
-                cbFull.checked = true;
-            }
-            
-            cbHalf.parentElement.parentElement.classList.toggle('selected-box', cbHalf.checked);
-            cbFull.parentElement.parentElement.classList.toggle('selected-box', cbFull.checked);
-            
-            const activeSizes = document.querySelectorAll('input[name="print_size"]:checked');
-            if (cbHalf.checked && activeSizes.length > 1) {
-                activeSizes.forEach((cb, index) => {
-                    if (index > 0) cb.checked = false;
+            if (!show) {
+                const h1 = document.getElementById('hair_style_number');
+                if (h1) h1.value = '';
+                [2, 3].forEach(idx => {
+                    const cb = document.getElementById('add_hair_' + idx);
+                    const field = document.getElementById('hair_field_' + idx);
+                    const sel = document.getElementById('hair_style_number_' + idx);
+                    if (cb) cb.checked = false;
+                    if (field) field.classList.add('hidden');
+                    if (sel) sel.value = '';
                 });
             }
-            
-            document.querySelectorAll('input[name="print_size"]').forEach(cb => {
-                cb.parentElement.classList.toggle('selected-box', cb.checked);
-            });
-            
-            updateSizeHelper();
+            calculateTotal();
+        }
+        function closeThankYouModal() {
+            clearTimeout(thankYouTimer);
+            document.getElementById('thankyou_modal').classList.add('hidden');
+        }
+        function openChannelModal() {
+            document.getElementById('channel_modal').classList.remove('hidden');
+        }
+
+        function showCopyPopup(title, desc) {
+            const modal = document.getElementById('copy_popup_modal');
+            const titleEl = document.getElementById('copy_popup_title');
+            const descEl = document.getElementById('copy_popup_desc');
+            if (titleEl) titleEl.textContent = title;
+            if (descEl) descEl.textContent = desc;
+            if (modal) modal.classList.remove('hidden');
+        }
+        function closeCopyPopup() {
+            const modal = document.getElementById('copy_popup_modal');
+            if (modal) modal.classList.add('hidden');
+        }
+        function selectBgColor(input, bgStyle, isTransparent) {
+            document.querySelectorAll('.bg-card').forEach(c => c.classList.remove('choice-active'));
+            input.parentElement.classList.add('choice-active');
+
+            const frame = document.getElementById('bg_preview_frame');
+            const label = document.getElementById('bg_preview_label');
+            if (isTransparent) {
+                frame.style.background = '';
+                frame.classList.add('bg-transparent-grid');
+            } else {
+                frame.classList.remove('bg-transparent-grid');
+                frame.style.background = bgStyle;
+            }
+            label.textContent = `พื้นหลัง: ${input.value}`;
             calculateTotal();
         }
 
         function togglePrint(show) {
-            markInteracted();
-            const printOptions = document.getElementById('print_options');
-            if (show) {
-                printOptions.classList.remove('hidden');
-            } else {
-                printOptions.classList.add('hidden');
-                document.getElementById('shipping_address').value = '';
-            }
-            updateSizeHelper();
+            document.querySelectorAll('.print-toggle-card').forEach(c => {
+                c.classList.toggle('choice-active', c.querySelector('input').checked);
+            });
+            document.getElementById('print_options').classList.toggle('hidden', !show);
             calculateTotal();
         }
 
-        function updateSizeHelper() {
-            const helper = document.getElementById('size_helper');
-            const selectedCount = document.querySelectorAll('input[name="print_size"]:checked').length;
-            const maxCount = document.getElementById('qty_full').checked ? 2 : 1;
-            const packageText = document.getElementById('qty_full').checked ? 'หนึ่งโหล' : 'ครึ่งโหล';
-            helper.innerText = `เลือกแล้ว ${selectedCount}/${maxCount} ขนาด สำหรับ${packageText}`;
-        }
-
-        function setCheck(id, passed, text) {
-            const item = document.getElementById(id);
-            if (item) {
-                item.innerText = `${passed ? '✓' : '○'} ${text}`;
-                item.className = passed ? 'text-emerald-700' : 'text-slate-600';
+        function toggleSizeQty(sizeKey) {
+            const cb = document.querySelector(`input[name="print_size"][data-size-key="${sizeKey}"]`);
+            const box = document.getElementById(`size_qty_box_${sizeKey}`);
+            if (cb && box) {
+                box.classList.toggle('hidden', !cb.checked);
             }
+            updateSizeBadge(sizeKey);
+            calculateTotal();
         }
 
+        function selectSizeQty(sizeKey, input) {
+            document.querySelectorAll(`.size-qty-${sizeKey}`).forEach(c => c.classList.remove('choice-active'));
+            if (input && input.closest('label')) {
+                input.closest('label').classList.add('choice-active');
+            }
+            updateSizeBadge(sizeKey);
+            calculateTotal();
+        }
+
+        function updateSizeBadge(sizeKey) {
+            const cb = document.querySelector(`input[name="print_size"][data-size-key="${sizeKey}"]`);
+            const badge = document.getElementById(`size_price_badge_${sizeKey}`);
+            if (!cb || !badge) return;
+            if (!cb.checked) {
+                badge.textContent = 'ยังไม่เลือก';
+                badge.className = 'text-xs font-bold text-slate-500';
+                return;
+            }
+            const checkedRadio = document.querySelector(`input[name="qty_${sizeKey}"]:checked`);
+            const price = checkedRadio ? Number(checkedRadio.value) : 90;
+            badge.textContent = `+${price}.-`;
+            badge.className = 'text-xs font-bold text-amber-300';
+        }
+
+        let latestSummaryText = '';
         function calculateTotal() {
-            let sPrice = 0;
-            let hPrice = 0; // ราคาทรงผมเพิ่มเติม
-            let ePrice = 0;
-            let pPrice = 0;
-            
-            let items = '';
-            let details = '';
+            let sPrice = 0, hPrice = 0, ePrice = 0, pPrice = 0;
+            let items = [];
+            let details = [];
 
-            // 1. ทรงผมหลักและทรงผมเพิ่มเติม
-            const hairNumber = document.getElementById('hair_style_number').value;
-            let hairSummaryText = '';
-            
-            if(hairNumber) {
-                hairSummaryText += 'เบอร์ ' + hairNumber;
+            if (selectedChannel) details.push(`• ช่องทางที่รู้จักร้าน: ${selectedChannel}`);
+
+            const wantsChangeHair = document.querySelector('input[name="change_hair"]:checked')?.value === 'yes';
+            if (!wantsChangeHair) {
+                details.push('• ทรงผม: ไม่เปลี่ยนทรงผม (ใช้ทรงผมเดิม)');
             } else {
-                hairSummaryText += 'ไม่มีเบอร์ (ส่งภาพในแชท)';
-            }
-
-            // คิดเงินทรงที่ 2
-            if(document.getElementById('add_hair_2').checked) {
-                hPrice += 50;
-                const hairNumber2 = document.getElementById('hair_style_number_2').value;
-                hairSummaryText += `, ทรงที่ 2: ${hairNumber2 ? 'เบอร์ ' + hairNumber2 : 'ไม่ได้ระบุเบอร์'}`;
-            }
-
-            // คิดเงินทรงที่ 3
-            if(document.getElementById('add_hair_3').checked) {
-                hPrice += 50;
-                const hairNumber3 = document.getElementById('hair_style_number_3').value;
-                hairSummaryText += `, ทรงที่ 3: ${hairNumber3 ? 'เบอร์ ' + hairNumber3 : 'ไม่ได้ระบุเบอร์'}`;
-            }
-
-            details += `<p class="break-words">• ทรงผมที่เลือก: ${hairSummaryText}</p>`;
-            document.getElementById('formula_hair').innerText = hPrice + " บ.";
-            
-            if(hPrice > 0) {
-                items += `<div class="flex justify-between"><span>- ค่าเพิ่มทรงผมสลับเปลี่ยน</span><span>${hPrice.toFixed(2)}</span></div>`;
-            }
-
-            // 2. สีฉากหลัง
-            const bgCheckbox = document.querySelector('input[name="bg_color"]:checked');
-            if(bgCheckbox) {
-                details += '<p class="break-words">• สีฉากหลัง: ' + bgCheckbox.value + '</p>';
-            }
-
-            // 3. ชุด
-            const suitRadio = document.querySelector('input[name="suit_type"]:checked');
-            if(suitRadio) {
-                sPrice = 200;
-                items += '<div class="flex justify-between"><span>- ค่าตัดต่อชุด ('+suitRadio.value+')</span><span>'+sPrice.toFixed(2)+'</span></div>';
-                
-                if(suitRadio.value === 'ครุย' || suitRadio.value === 'นักศึกษา') {
-                    const uni = document.getElementById('university_name').value;
-                    if(uni) details += '<p class="break-words">• มหาวิทยาลัย: '+uni+'</p>';
+                const hair1 = document.getElementById('hair_style_number').value;
+                let hairText = hair1 ? `เบอร์ ${hair1}` : 'ส่งภาพในแชท';
+                if (document.getElementById('add_hair_2').checked) {
+                    hPrice += 50;
+                    const h2 = document.getElementById('hair_style_number_2').value;
+                    hairText += `, ทรงที่ 2: ${h2 ? 'เบอร์ ' + h2 : 'ไม่ระบุ'}`;
                 }
-                if(suitRadio.value === 'ราชการ') {
-                    const silk = document.getElementById('thai_silk_year').value;
-                    const lvl = document.getElementById('gov_level').value;
-                    const dept = document.getElementById('gov_department').value;
-                    if(silk) details += '<p class="break-words">• ปีแพรไหม: '+silk+'</p>';
-                    if(lvl) details += '<p class="break-words">• ระดับ: '+lvl+'</p>';
-                    if(dept) details += '<p class="break-words">• หน่วยงาน: '+dept+'</p>';
+                if (document.getElementById('add_hair_3').checked) {
+                    hPrice += 50;
+                    const h3 = document.getElementById('hair_style_number_3').value;
+                    hairText += `, ทรงที่ 3: ${h3 ? 'เบอร์ ' + h3 : 'ไม่ระบุ'}`;
+                }
+                details.push(`• ทรงผม: ${hairText}`);
+                if (hPrice > 0) items.push({ name: 'เพิ่มทรงผมสลับเปลี่ยน', price: hPrice });
+            }
+
+            const bg = document.querySelector('input[name="bg_color"]:checked');
+            if (bg) details.push(`• สีฉากหลัง: ${bg.value}`);
+
+            const suit = document.querySelector('input[name="suit_type"]:checked');
+            if (suit) {
+                sPrice = Number(suit.dataset.price || 200);
+                items.push({ name: `ค่าตัดต่อชุด (${suit.value})`, price: sPrice });
+                if (suit.value === 'นักศึกษา' || suit.value === 'ครุย') {
+                    const uni = document.getElementById('university_name').value.trim();
+                    if (uni) details.push(`• มหาวิทยาลัย: ${uni}`);
+                }
+                if (suit.value === 'ข้าราชการ') {
+                    const silk = document.getElementById('thai_silk_year').value.trim();
+                    const lvl = document.getElementById('gov_level').value.trim();
+                    const dept = document.getElementById('gov_department').value.trim();
+                    if (silk) details.push(`• ปีแพรไหม: ${silk}`);
+                    if (lvl) details.push(`• ระดับ: ${lvl}`);
+                    if (dept) details.push(`• หน่วยงาน: ${dept}`);
+                }
+                if (suit.value === 'อื่นๆ') {
+                    const otherSuit = document.getElementById('other_suit_name').value.trim();
+                    if (otherSuit) details.push(`• รายละเอียดชุด: ${otherSuit}`);
                 }
             }
-            document.getElementById('formula_suit').innerText = sPrice + " บ.";
 
-            // 4. งานด่วน
-            if(document.getElementById('express_job').checked) {
+            if (document.getElementById('express_job').checked) {
                 ePrice = 90;
-                items += '<div class="flex justify-between"><span>- บริการงานด่วนพิเศษ</span><span>'+ePrice.toFixed(2)+'</span></div>';
+                items.push({ name: '🔥 งานด่วนพิเศษ', price: ePrice });
             }
-            document.getElementById('formula_express').innerText = ePrice + " บ.";
 
-            // 5. ภาพปรินต์จัดส่ง
-            const wantsPrintRadio = document.querySelector('input[name="want_print"]:checked');
-            const wantsPrint = wantsPrintRadio ? wantsPrintRadio.value === 'yes' : false;
-            if(wantsPrint) {
-                let sizeArray = [];
-                document.querySelectorAll('input[name="print_size"]:checked').forEach(cb => {
-                    sizeArray.push(cb.value);
+            const wantsPrint = document.querySelector('input[name="want_print"]:checked')?.value === 'yes';
+            if (wantsPrint) {
+                document.querySelectorAll('input[name="print_size"]').forEach(cb => {
+                    const sizeKey = cb.dataset.sizeKey;
+                    if (cb.checked && sizeKey) {
+                        const checkedRadio = document.querySelector(`input[name="qty_${sizeKey}"]:checked`);
+                        const price = checkedRadio ? Number(checkedRadio.value) : 90;
+                        const label = checkedRadio ? checkedRadio.dataset.label : 'ครึ่งโหล (6 รูป)';
+                        pPrice += price;
+                        items.push({ name: `ภาพปรินต์ขนาด ${cb.value} (${label})`, price: price });
+                    }
+                    if (sizeKey) updateSizeBadge(sizeKey);
                 });
-                const sizeText = sizeArray.length > 0 ? sizeArray.join(' + ') : 'ไม่ได้เลือกขนาด';
-
-                const cbHalf = document.getElementById('qty_half');
-                const cbFull = document.getElementById('qty_full');
-                
-                let qText = '';
-                if(cbHalf && cbHalf.checked) {
-                    pPrice = 90;
-                    qText = "ครึ่งโหล (6 รูป)";
-                } else if(cbFull && cbFull.checked) {
-                    pPrice = 120;
-                    qText = "หนึ่งโหล (12 รูป)";
-                }
-                
-                if(qText) {
-                    items += '<div class="flex justify-between"><span>- ภาพปรินต์ '+sizeText+' ('+qText+')</span><span>'+pPrice.toFixed(2)+'</span></div>';
-                }
-            }
-            document.getElementById('formula_print').innerText = pPrice + " บ.";
-
-            // 6. บรีฟปรับแต่งเพิ่มเติม (อัปเดตลงมินิใบเสร็จอัตโนมัติ)
-            const customBrief = document.getElementById('custom_brief').value;
-            if(customBrief.trim() !== '') {
-                details += '<p class="break-words text-blue-600 font-medium">• บรีฟเพิ่มเติม: ' + customBrief + '</p>';
+                const addr = document.getElementById('shipping_address').value.trim();
+                if (addr) details.push(`• ที่อยู่จัดส่ง: ${addr}`);
             }
 
-            // คำนวณราคารวมทั้งหมด
-            const totalPrice = sPrice + hPrice + ePrice + pPrice;
-            
-            // แสดงผลลัพธ์ราคาสุทธิ
-            document.getElementById('formula_string').innerText = `${sPrice} + ${hPrice} + ${ePrice} + ${pPrice}`;
-            document.getElementById('total_price').innerText = totalPrice + " บาท";
-            
-            // แสดงผลบนมินิใบเสร็จ
-            document.getElementById('receipt_items').innerHTML = items ? items : '<div class="text-slate-400 text-center py-2">ยังไม่ได้เลือกรายการ</div>';
-            document.getElementById('receipt_details').innerHTML = details;
-            document.getElementById('receipt_total').innerText = totalPrice.toFixed(2) + " THB";
+            const brief = document.getElementById('custom_brief').value.trim();
+            if (brief) details.push(`• บรีฟเพิ่มเติม: ${brief}`);
 
-            // ตรวจสอบความพร้อมสำหรับการแสดง QR Code ชำระเงิน
-            const shippingAddress = document.getElementById('shipping_address').value;
-            const hasSuit = Boolean(suitRadio);
-            const hasHairPlan = Boolean(hairNumber) || true;
-            const hasShipping = !wantsPrint || shippingAddress.trim().length >= 12;
-            const isReady = hasSuit && hasHairPlan && hasShipping;
+            const total = sPrice + hPrice + ePrice + pPrice;
 
-            setCheck('check_suit', hasSuit, 'เลือกประเภทชุด');
-            setCheck('check_hair', hasHairPlan, hairNumber ? `เลือกทรงผมหลักเบอร์ ${hairNumber}` : 'ส่งภาพทรงผมในแชทแทน');
-            setCheck('check_shipping', hasShipping, wantsPrint ? 'ที่อยู่จัดส่งครบถ้วน' : 'ไม่รับภาพปรินต์จัดส่ง');
+            document.getElementById('receipt_items').innerHTML = items.length
+                ? items.map(i => `<div class="flex justify-between"><span>- ${i.name}</span><span>${i.price.toFixed(2)}</span></div>`).join('')
+                : '<div class="text-slate-500 text-center py-2">ยังไม่ได้เลือกรายการ</div>';
+            document.getElementById('receipt_details').innerHTML = details.map(d => `<p class="break-words">${d}</p>`).join('');
+            document.getElementById('receipt_total').textContent = `${total.toFixed(2)} THB`;
 
-            const readyBadge = document.getElementById('ready_badge');
-            const paymentSection = document.getElementById('payment_section');
-            const paymentStatus = document.getElementById('payment_status');
-            const suitError = document.getElementById('suit_error');
-            const shippingError = document.getElementById('shipping_error');
-
-            readyBadge.innerText = isReady ? 'พร้อมชำระเงิน' : 'ยังไม่พร้อมชำระ';
-            readyBadge.className = isReady
-                ? 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800'
-                : 'rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800';
-
-            paymentSection.classList.toggle('payment-disabled', !isReady);
-            paymentSection.setAttribute('aria-disabled', String(!isReady));
-            paymentStatus.innerText = isReady
-                ? 'ชำระเงินเพื่อลงคิวครับ'
-                : 'กรุณาตรวจรายการให้ครบก่อนชำระเงินครับ';
-
-            if(suitError) suitError.classList.toggle('hidden', hasSuit || !showValidation);
-            if(shippingError) shippingError.classList.toggle('hidden', hasShipping || !showValidation);
-            
-            const shippingInput = document.getElementById('shipping_address');
-            if(shippingInput) {
-                shippingInput.classList.toggle('field-error', wantsPrint && !hasShipping && showValidation);
-            }
-
-            orderReady = isReady;
+            latestSummaryText = [
+                'สรุปรายการสั่งทำรูปติดบัตร Photoshopby.ps',
+                ...items.map(i => `- ${i.name}: ${i.price} บาท`),
+                ...details,
+                `ยอดสุทธิ: ${total} บาท`
+            ].join('\n');
         }
 
-        // เรียกคำนวณครั้งแรกเมื่อเปิดหน้าเว็บ
-        window.onload = function() {
-            calculateTotal();
-        };
+        const checkmarkSVG = `<svg class="checkmark-svg" viewBox="0 0 24 24"><path class="checkmark-path" d="M5 13l4 4L19 7"/></svg>`;
 
-        function copyReceiptSummary() {
-            alert('คุณสามารถแคปหน้าจอมินิใบเสร็จและ QR Code ด้านบนนี้ ส่งให้ทางร้านผ่านแชทได้เลยครับ!');
+        async function copyReceiptSummary(btn, event) {
+            createRipple(btn, event);
+            const icon = document.getElementById('copy_btn_icon');
+            const text = document.getElementById('copy_btn_text');
+            const receiptCard = document.getElementById('receipt_card');
+
+            if (!receiptCard || typeof html2canvas !== 'function') {
+                showToast('ไม่สามารถจับภาพใบสรุปได้ในขณะนี้ครับ');
+                return;
+            }
+
+            const originalText = text.textContent;
+            text.textContent = 'กำลังสร้างรูปภาพใบสรุป...';
+
+            try {
+                const canvas = await html2canvas(receiptCard, {
+                    backgroundColor: '#0d0f16',
+                    scale: 2,
+                    useCORS: true
+                });
+
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                if (!blob) throw new Error('Failed to create image blob');
+
+                let copiedImage = false;
+                if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem !== 'undefined') {
+                    try {
+                        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                        copiedImage = true;
+                    } catch (clipErr) {
+                        copiedImage = false;
+                    }
+                }
+
+                if (copiedImage) {
+                    icon.innerHTML = checkmarkSVG;
+                    text.textContent = 'คัดลอกรูปใบสรุปเรียบร้อยแล้ว!';
+                    showCopyPopup('คัดลอกใบสรุปแล้ว!', 'คัดลอกรูปภาพใบสรุปเรียบร้อย กดวางส่งเข้าแชทร้านได้เลยครับ');
+                } else {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'summary-photoshopbyps.png';
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                    icon.innerHTML = checkmarkSVG;
+                    text.textContent = 'ดาวน์โหลดรูปใบสรุปแล้ว!';
+                    showCopyPopup('ดาวน์โหลดรูปใบสรุปแล้ว!', 'เบราว์เซอร์ไม่รองรับการคัดลอกภาพ ระบบดาวน์โหลดไฟล์ PNG ให้แทนครับ');
+                }
+
+                btn.classList.remove('from-sky-500', 'to-indigo-600');
+                btn.classList.add('from-emerald-500', 'to-teal-600');
+                setTimeout(() => {
+                    icon.textContent = '📋';
+                    text.textContent = originalText;
+                    btn.classList.add('from-sky-500', 'to-indigo-600');
+                    btn.classList.remove('from-emerald-500', 'to-teal-600');
+                }, 2400);
+            } catch (err) {
+                text.textContent = originalText;
+                showToast('เกิดข้อผิดพลาดในการสร้างรูปภาพใบสรุปครับ');
+            }
         }
+
+        function saveQrImage(btn, event) {
+            createRipple(btn, event);
+            const a = document.createElement('a');
+            a.href = document.getElementById('qr_image').src;
+            a.download = 'QR-Photoshopbyps.jpg';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+
+            const icon = document.getElementById('save_qr_icon');
+            const text = document.getElementById('save_qr_text');
+            icon.innerHTML = checkmarkSVG;
+            text.textContent = 'บันทึกรูปคิวอาร์แล้ว!';
+            showToast('บันทึกรูปคิวอาร์โค้ดเรียบร้อยครับ');
+            setTimeout(() => {
+                icon.textContent = '⬇️';
+                text.textContent = 'บันทึกรูปคิวอาร์โค้ด';
+            }, 2200);
+        }
+
+        function openBankApp(bankName, scheme) {
+            showToast(`กำลังเปิดแอป ${bankName}...`);
+            window.location.href = scheme;
+        }
+
+        calculateTotal();
     </script>
 </body>
 </html>
